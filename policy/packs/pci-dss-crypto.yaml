@@ -53,10 +53,17 @@ rules:
   - id: pci-export-cipher
     category: tls
     patterns:
-      - "EXPORT"
+      - "EXPORT_RSA"
+      - "EXPORT_DHE"
+      - "TLS_.*EXPORT"
       - "NULL-MD5"
       - "NULL-SHA"
-      - "anon"
+      - "aNULL"
+      - "eNULL"
+      - "DH_anon"
+      - "ECDH_anon"
+      - "ADH-"
+      - "AECDH"
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [Strong authenticated ciphers]

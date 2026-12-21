@@ -2,14 +2,18 @@ import { resolve, join } from "node:path";
 import { readFileSync } from "node:fs";
 import { loadPolicyPack } from "../policy/load.js";
 import { packageRoot } from "../paths.js";
-import type { CbomFinding, ScanOptions, ScanResult, ScanSummary } from "../types.js";
+import type { CbomFinding, ScanOptions, ScanReporter, ScanResult, ScanSummary } from "../types.js";
 import { scanWithRipgrep } from "./ripgrep.js";
 import { scanDependencies } from "./deps.js";
 import { scanConfigFiles } from "./config.js";
-import { scanTypeScriptAst } from "./typescript.js";
+import { astSupportedCodeCount, scanAst } from "./ast.js";
 import { scanKeyMaterial } from "./material.js";
 import { ScanContentCache } from "./content-cache.js";
+import { ScanFileStore } from "./file-store.js";
+import { buildScanInventory } from "./inventory.js";
+import { resolveScanMaxDepth } from "./depth.js";
 import { resetInternPool } from "./intern.js";
+import { bindReporterProgress } from "./progress.js";
 
 function toolVersion(): string {
   try {
@@ -22,12 +26,16 @@ function toolVersion(): string {
   }
 }
 
+function canonicalRuleId(ruleId: string): string {
+  return ruleId.startsWith("ast.") ? ruleId.slice(4) : ruleId;
+}
+
 function dedupe(findings: CbomFinding[]): CbomFinding[] {
   const seen = new Set<string>();
   const seenLoc = new Set<string>();
   const out: CbomFinding[] = [];
   for (const f of findings) {
-    const locKey = `${f.rule_id}\0${f.location.path}\0${f.location.line ?? 0}`;
+    const locKey = `${canonicalRuleId(f.rule_id)}\0${f.location.path}\0${f.location.line ?? 0}`;
     if (seenLoc.has(locKey)) continue;
     if (seen.has(f.fingerprint)) continue;
     seenLoc.add(locKey);
@@ -51,45 +59,103 @@ function summarize(findings: CbomFinding[]): ScanSummary {
   return { total: findings.length, by_priority, by_source, shor_broken };
 }
 
+function scanErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function withScanPhase<T>(
+  reporter: ScanReporter | undefined,
+  phaseId: string,
+  run: () => Promise<T>,
+  done: (result: T) => { count: number; detail?: string },
+): Promise<T> {
+  reporter?.phase(phaseId);
+  try {
+    const result = await run();
+    const { count, detail } = done(result);
+    reporter?.phaseDone(phaseId, count, detail);
+    return result;
+  } catch (err) {
+    reporter?.phaseFail(phaseId, scanErrorMessage(err));
+    throw err;
+  }
+}
+
 export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   resetInternPool();
   const contentCache = new ScanContentCache();
+  const store = new ScanFileStore();
   const root = resolve(opts.root);
+  const maxDepth = resolveScanMaxDepth(opts.maxDepth);
   const { packId, rules } = loadPolicyPack(opts.policyPack);
   const findings: CbomFinding[] = [];
   const r = opts.reporter;
+  const onPath = bindReporterProgress(r);
 
-  r?.phase("Source code (ripgrep)", root);
-  const rg = scanWithRipgrep(root, rules, {});
-  findings.push(...rg);
-  r?.phaseDone("Source code (ripgrep)", rg.length);
-
-  r?.phase("Config (wrangler, TLS blocks, …)", root);
-  const cfg = await scanConfigFiles(root, packId, contentCache);
-  findings.push(...cfg);
-  r?.phaseDone("Config", cfg.length);
-
-  r?.phase("TypeScript AST", root);
-  const ts = scanTypeScriptAst(root, rules);
-  findings.push(...ts);
-  r?.phaseDone("TypeScript AST", ts.length);
-
-  r?.phase("Key material (PEM, .pub)", root);
-  const material = await scanKeyMaterial(root, packId, contentCache);
-  findings.push(...material);
-  r?.phaseDone("Key material", material.length);
-
-  r?.phase("Dependencies (manifest / lockfile)", root);
-  const deps = scanDependencies(root);
-  findings.push(...deps);
-  r?.phaseDone("Dependencies", deps.length);
-
-  const merged = dedupe(findings).filter(
-    (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
+  const inventory = await withScanPhase(
+    r,
+    "discovery",
+    () => buildScanInventory(root, maxDepth, onPath),
+    (inv) => ({
+      count: inv.files.length,
+      detail: `code ${inv.codePaths.length}, config ${inv.configPaths.length}, keys ${inv.keyPaths.length}, dependency ${inv.depManifestPaths.length}, ast ${astSupportedCodeCount(inv.codePaths)}`,
+    }),
   );
-  if (r && merged.length !== findings.length) {
-    r.note(`After dedupe: ${merged.length} findings (raw ${findings.length})`);
-  }
+
+  const rg = await withScanPhase(
+    r,
+    "source-code",
+    () => scanWithRipgrep(root, rules, inventory.codePaths, { onPath }),
+    (hits) => ({ count: hits.length }),
+  );
+  findings.push(...rg);
+
+  const cfg = await withScanPhase(
+    r,
+    "config",
+    () => scanConfigFiles(inventory, packId, store, contentCache, onPath),
+    (hits) => ({ count: hits.length }),
+  );
+  findings.push(...cfg);
+
+  const rgCodePaths = new Set(rg.map((f) => f.location.path));
+  const ast = await withScanPhase(
+    r,
+    "ast",
+    () =>
+      scanAst(inventory, rules, store, onPath, { codePathsWithRgHits: rgCodePaths }),
+    (hits) => ({ count: hits.length }),
+  );
+  findings.push(...ast);
+
+  const material = await withScanPhase(
+    r,
+    "key-material",
+    () => scanKeyMaterial(inventory, packId, store, contentCache, onPath),
+    (hits) => ({ count: hits.length }),
+  );
+  findings.push(...material);
+
+  const deps = await withScanPhase(
+    r,
+    "dependencies",
+    () => scanDependencies(inventory, onPath, store),
+    (hits) => ({ count: hits.length }),
+  );
+  findings.push(...deps);
+
+  const merged = await withScanPhase(
+    r,
+    "post-process",
+    async () =>
+      dedupe(findings).filter(
+        (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
+      ),
+    (finalFindings) => ({
+      count: finalFindings.length,
+      detail: `raw ${findings.length}`,
+    }),
+  );
 
   return {
     schema_version: 1,

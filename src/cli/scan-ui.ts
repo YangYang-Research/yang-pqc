@@ -1,9 +1,14 @@
+import { resolve } from "node:path";
+import { displayPathUnderScanRoot } from "../scan/scan-root.js";
+import { formatFindingsTable } from "./findings-table.js";
 import type { ScanReporter } from "../types.js";
-import type { ScanResult } from "../types.js";
+import type { ScanResult, ScanSummary } from "../types.js";
 
 const DIM = process.stderr.isTTY ? "\x1b[2m" : "";
 const BOLD = process.stderr.isTTY ? "\x1b[1m" : "";
 const GREEN = process.stderr.isTTY ? "\x1b[32m" : "";
+const RED = process.stderr.isTTY ? "\x1b[31m" : "";
+const YELLOW = process.stderr.isTTY ? "\x1b[33m" : "";
 const CYAN = process.stderr.isTTY ? "\x1b[36m" : "";
 const RESET = process.stderr.isTTY ? "\x1b[0m" : "";
 
@@ -62,41 +67,308 @@ export function printScanBanner(opts: {
     err(`${CYAN}${line}${RESET}`);
   }
   err(`${"─".repeat(64)}`);
+  err();
+  err();
   err(`${BOLD}Path${RESET}     ${opts.root}`);
   err(`${BOLD}Policy${RESET}   ${opts.policy}`);
   err();
 }
 
-export function createScanReporter(): ScanReporter {
+const SCAN_PHASE_ORDER = [
+  "source-code",
+  "config",
+  "ast",
+  "key-material",
+  "dependencies",
+] as const;
+
+/** In-progress line (`[→]`). */
+const SCAN_PHASE_ACTIVE: Record<string, string> = {
+  "source-code": "Source code scanning",
+  config: "Config file scanning",
+  ast: "AST scanning",
+  "key-material": "Key material scanning",
+  dependencies: "Dependency scanning",
+};
+
+/** Success line (`[✓]`). */
+const SCAN_PHASE_COMPLETE: Record<string, string> = {
+  "source-code": "Source code scan complete",
+  config: "Config file scan complete",
+  ast: "AST scan complete",
+  "key-material": "Key material scan complete",
+  dependencies: "Dependency scan complete",
+};
+
+const SCAN_PHASE_FAILED: Record<string, string> = {
+  "source-code": "Source code scan failed",
+  config: "Config file scan failed",
+  ast: "AST scan failed",
+  "key-material": "Key material scan failed",
+  dependencies: "Dependency scan failed",
+};
+
+const SCAN_PHASE_TOTAL = SCAN_PHASE_ORDER.length;
+
+const POST_PROCESS_PHASE = "post-process";
+
+function scanPhaseActiveLabel(phaseId: string): string {
+  return SCAN_PHASE_ACTIVE[phaseId] ?? phaseId;
+}
+
+function scanPhaseCompleteLabel(phaseId: string): string {
+  return SCAN_PHASE_COMPLETE[phaseId] ?? phaseId;
+}
+
+function scanPhaseFailedLabel(phaseId: string): string {
+  return SCAN_PHASE_FAILED[phaseId] ?? `${phaseId} failed`;
+}
+
+function scanPhaseIndex(phaseId: string): number {
+  const i = SCAN_PHASE_ORDER.indexOf(phaseId as (typeof SCAN_PHASE_ORDER)[number]);
+  return i >= 0 ? i + 1 : 0;
+}
+
+const SECTION_INDENT = "  ";
+const PROGRESS_INDENT = "      ";
+const PROGRESS_THROTTLE_MS = 80;
+
+function clipScanPath(fullPath: string, maxWidth: number): string {
+  const t = fullPath.replace(/\s+/g, " ").trim();
+  if (t.length <= maxWidth) return t;
+  const head = Math.max(24, Math.floor(maxWidth * 0.45));
+  const tail = maxWidth - head - 1;
+  return `${t.slice(0, head)}…${t.slice(-tail)}`;
+}
+
+export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
+  const scanRoot = resolve(opts.scanRoot);
   const timings = new Map<string, number>();
+  let progressActive = false;
+  let lastProgressPath = "";
+  let lastProgressAt = 0;
+  let pendingProgressPath: string | null = null;
+  let progressFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  let discoverySectionOpen = false;
+  let scanSectionOpen = false;
+  let processingSectionOpen = false;
+
+  const writeProgressLine = (fullPath: string): void => {
+    if (!process.stderr.isTTY) return;
+    const cols = process.stderr.columns ?? 100;
+    const maxChars = Math.max(48, cols - PROGRESS_INDENT.length);
+    const clipped = clipScanPath(fullPath, maxChars);
+    const line = `${PROGRESS_INDENT}${clipped}`;
+    process.stderr.write(`\x1b[2K\r${DIM}${line}${RESET}`);
+    progressActive = true;
+  };
+
+  const flushProgressPending = (force = false): void => {
+    if (!process.stderr.isTTY) return;
+    if (progressFlushTimer) {
+      clearTimeout(progressFlushTimer);
+      progressFlushTimer = null;
+    }
+    const full = pendingProgressPath;
+    if (!full || (!force && full === lastProgressPath)) {
+      pendingProgressPath = null;
+      return;
+    }
+    pendingProgressPath = null;
+    lastProgressPath = full;
+    lastProgressAt = Date.now();
+    writeProgressLine(full);
+  };
+
+  const openDiscoverySection = (): void => {
+    if (discoverySectionOpen) return;
+    err(`${BOLD}Discovery${RESET}`);
+    discoverySectionOpen = true;
+  };
+
+  const openScanSection = (): void => {
+    if (scanSectionOpen) return;
+    err();
+    err(`${BOLD}Scan${RESET}`);
+    scanSectionOpen = true;
+  };
+
+  const openProcessingSection = (): void => {
+    if (processingSectionOpen) return;
+    err();
+    err(`${BOLD}Processing${RESET}`);
+    processingSectionOpen = true;
+  };
+
   return {
-    phase(name, detail) {
-      timings.set(name, Date.now());
-      const where = detail ? `${DIM}(${detail})${RESET}` : "";
-      err(`${DIM}→${RESET} ${name}… ${where}`);
+    phase(phaseId, _detail) {
+      this.clearProgress();
+      timings.set(phaseId, Date.now());
+
+      if (phaseId === "discovery") {
+        openDiscoverySection();
+        err(`${SECTION_INDENT}${GREEN}[→]${RESET} Walking...`);
+        return;
+      }
+
+      if (phaseId === POST_PROCESS_PHASE) {
+        openProcessingSection();
+        err(`${SECTION_INDENT}${GREEN}[→]${RESET} Deduplicating findings...`);
+        return;
+      }
+
+      openScanSection();
+      const n = scanPhaseIndex(phaseId);
+      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      err(`${SECTION_INDENT}${step}${GREEN}[→]${RESET} ${scanPhaseActiveLabel(phaseId)}...`);
     },
-    phaseDone(name, findingCount) {
-      const t0 = timings.get(name);
-      const ms = t0 != null ? ` ${DIM}${Date.now() - t0}ms${RESET}` : "";
+    phaseDone(phaseId, findingCount, detail) {
+      flushProgressPending(true);
+      this.clearProgress();
+      const t0 = timings.get(phaseId);
+      const ms = t0 != null ? `${DIM} (${Date.now() - t0}ms)${RESET}` : "";
+
+      if (phaseId === "discovery") {
+        const unit = `${findingCount} file${findingCount === 1 ? "" : "s"}`;
+        const extra = detail ? ` ${DIM}(${detail})${RESET}` : "";
+        err(
+          `${SECTION_INDENT}${GREEN}[✓]${RESET} Walk complete ${DIM}— ${unit}${RESET}${extra}${ms}`,
+        );
+        return;
+      }
+
+      if (phaseId === POST_PROCESS_PHASE) {
+        const unit = `${findingCount} finding${findingCount === 1 ? "" : "s"}`;
+        const extra = detail ? ` ${DIM}(${detail})${RESET}` : "";
+        err(
+          `${SECTION_INDENT}${GREEN}[✓]${RESET} Deduplicate complete ${DIM}— ${unit}${RESET}${extra}${ms}`,
+        );
+        return;
+      }
+
+      const n = scanPhaseIndex(phaseId);
+      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      const unit = `${findingCount} raw hit${findingCount === 1 ? "" : "s"}`;
+      const extra = detail ? ` ${DIM}(${detail})${RESET}` : "";
       err(
-        `${GREEN}✓${RESET} ${name}  ${findingCount} finding${findingCount === 1 ? "" : "s"}${ms}`,
+        `${SECTION_INDENT}${step}${GREEN}[✓]${RESET} ${scanPhaseCompleteLabel(phaseId)} ${DIM}— ${unit}${RESET}${extra}${ms}`,
       );
     },
+    phaseFail(phaseId, message) {
+      flushProgressPending(true);
+      this.clearProgress();
+      const tail = message ? ` ${DIM}— ${message}${RESET}` : "";
+
+      if (phaseId === "discovery") {
+        err(`${SECTION_INDENT}${RED}[✗]${RESET} Walk failed${tail}`);
+        return;
+      }
+
+      if (phaseId === POST_PROCESS_PHASE) {
+        openProcessingSection();
+        err(`${SECTION_INDENT}${RED}[✗]${RESET} Deduplicate failed${tail}`);
+        return;
+      }
+
+      openScanSection();
+      const n = scanPhaseIndex(phaseId);
+      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      err(
+        `${SECTION_INDENT}${step}${RED}[✗]${RESET} ${scanPhaseFailedLabel(phaseId)}${tail}`,
+      );
+    },
+    progress(relativePath) {
+      if (!process.stderr.isTTY) return;
+      const full = displayPathUnderScanRoot(scanRoot, relativePath);
+      if (full === lastProgressPath) return;
+      pendingProgressPath = full;
+      const now = Date.now();
+      const elapsed = now - lastProgressAt;
+      if (elapsed >= PROGRESS_THROTTLE_MS) {
+        flushProgressPending(true);
+        return;
+      }
+      if (!progressFlushTimer) {
+        progressFlushTimer = setTimeout(() => {
+          progressFlushTimer = null;
+          flushProgressPending(true);
+        }, PROGRESS_THROTTLE_MS - elapsed);
+      }
+    },
+    clearProgress() {
+      if (progressFlushTimer) {
+        clearTimeout(progressFlushTimer);
+        progressFlushTimer = null;
+      }
+      pendingProgressPath = null;
+      if (progressActive && process.stderr.isTTY) {
+        process.stderr.write("\x1b[2K\r");
+        progressActive = false;
+      }
+      lastProgressPath = "";
+    },
     note(message) {
-      err(`${DIM}·${RESET} ${message}`);
+      this.clearProgress();
+      err(`${SECTION_INDENT}${DIM}[·]${RESET} ${message}`);
     },
   };
 }
 
+export function printScanResultHeading(): void {
+  err();
+  err(`${BOLD}Result${RESET}`);
+}
+
+export function printScanResultFailed(message?: string): void {
+  err();
+  err(`${BOLD}Result${RESET}`);
+  const tail = message ? ` ${DIM}— ${message}${RESET}` : "";
+  err(`  ${RED}Failed${RESET}${tail}`);
+}
+
+export type ScanResultStatusKind = "pass" | "review" | "fail";
+
+export function scanResultStatus(summary: ScanSummary): {
+  kind: ScanResultStatusKind;
+  label: string;
+} {
+  if (summary.total === 0) return { kind: "pass", label: "Pass" };
+  if (summary.by_priority.P1 > 0) return { kind: "fail", label: "Fail" };
+  return { kind: "review", label: "Review" };
+}
+
+function formatScanResultHeadline(summary: ScanSummary): string {
+  const { kind, label } = scanResultStatus(summary);
+  const n = summary.total;
+  const unit = `${n} finding${n === 1 ? "" : "s"}`;
+  if (process.stderr.isTTY) {
+    const icon =
+      kind === "pass"
+        ? `${GREEN}[✓]${RESET}`
+        : kind === "fail"
+          ? `${RED}[✗]${RESET}`
+          : `${YELLOW}[!]${RESET}`;
+    return `${SECTION_INDENT}${icon} ${label} ${DIM}-${RESET} ${unit}`;
+  }
+  const tag = kind === "pass" ? "[PASS]" : kind === "fail" ? "[FAIL]" : "[WARN]";
+  return `${SECTION_INDENT}${tag} ${label} - ${unit}`;
+}
+
 export function formatScanSummary(result: ScanResult, wrote?: string[]): string {
   const s = result.summary;
-  const lines = [
-    `Done — ${s.total} finding${s.total === 1 ? "" : "s"}`,
-    `  P1: ${s.by_priority.P1}  ·  P2: ${s.by_priority.P2}  ·  P3: ${s.by_priority.P3}`,
-    `  Post-quantum (shor_broken): ${s.shor_broken}  ·  code: ${s.by_source.code}  ·  deps: ${s.by_source.dependency}  ·  config: ${s.by_source.config}  ·  cert: ${s.by_source.cert}`,
-  ];
+  const table = formatFindingsTable(result.findings, {
+    scanRoot: result.root,
+    indent: SECTION_INDENT,
+  });
+  const lines = [formatScanResultHeadline(s), "", table];
   if (wrote?.length) {
     lines.push("", "Wrote:", ...wrote.map((p) => `  ${p}`));
   }
   return lines.join("\n");
+}
+
+export function printScanSummary(result: ScanResult, wrote?: string[]): void {
+  for (const line of formatScanSummary(result, wrote).split("\n")) {
+    err(line);
+  }
 }

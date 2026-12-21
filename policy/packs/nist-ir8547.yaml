@@ -11,6 +11,7 @@ rules:
   - id: nist-sha1-disallowed
     category: hash
     patterns: ['sha-?1\b', 'SHA-1']
+    allowlist_tags: [documentation_mention]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]

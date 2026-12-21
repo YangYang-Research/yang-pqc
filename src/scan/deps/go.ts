@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import type { ScanFileStore } from "../file-store.js";
 
 export interface GoDep {
   module: string;
@@ -8,10 +9,17 @@ export interface GoDep {
   manifest_path: string;
 }
 
-export function collectGoDeps(projectDir: string): GoDep[] {
+export function collectGoDeps(projectDir: string, store?: ScanFileStore): GoDep[] {
   const modPath = join(projectDir, "go.mod");
   if (!existsSync(modPath)) return [];
-  const text = readFileSync(modPath, "utf8");
+  let text: string;
+  if (store) {
+    const read = store.getText(modPath);
+    if (!read.ok) return [];
+    text = read.text;
+  } else {
+    text = readFileSync(modPath, "utf8");
+  }
   const deps: GoDep[] = [];
   const requireBlock = /require\s*\(([\s\S]*?)\)/m.exec(text);
   const lines = requireBlock ? requireBlock[1].split("\n") : text.split("\n").filter((l) => l.trim().startsWith("require "));

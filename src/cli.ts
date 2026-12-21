@@ -2,10 +2,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runScan } from "./scan/index.js";
+import { parseScanMaxDepth } from "./scan/depth.js";
 import { writeBaseline, readBaseline, verifyAgainstBaseline } from "./baseline.js";
 import { diffScanResults } from "./diff.js";
 import { currentVersion, runUpdate } from "./cli/update.js";
-import { createScanReporter, formatScanSummary, printScanBanner } from "./cli/scan-ui.js";
+import {
+  createScanReporter,
+  printScanBanner,
+  printScanSummary,
+  printScanResultFailed,
+  printScanResultHeading,
+} from "./cli/scan-ui.js";
 import { getDefaultPolicyPack } from "./cli/policy-config.js";
 import {
   policyUsage,
@@ -83,6 +90,14 @@ function wantsHelp(argv: string[]): boolean {
 
 function resolvePolicyPack(flags: Map<string, string | boolean>): string {
   return flagStr(flags, "policy") ?? getDefaultPolicyPack();
+}
+
+function resolveScanMaxDepthFlag(flags: Map<string, string | boolean>): number | undefined {
+  try {
+    return parseScanMaxDepth(flagStr(flags, "max-depth"));
+  } catch {
+    return undefined;
+  }
 }
 
 async function main(): Promise<void> {
@@ -173,9 +188,16 @@ async function main(): Promise<void> {
     if (sub !== "create" || !root || !out) {
       throw new Error("Usage: baseline create <root> -o <file>");
     }
+    const maxDepth = resolveScanMaxDepthFlag(flags);
+    if (maxDepth === undefined) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
+    }
     const result = await runScan({
       root,
       policyPack: resolvePolicyPack(flags),
+      maxDepth,
     });
     writeBaseline(resolve(out), result.findings);
     printCliBanner("root");
@@ -187,9 +209,16 @@ async function main(): Promise<void> {
     const root = positional[0];
     const baseline = flagStr(flags, "baseline");
     if (!root || !baseline) throw new Error("Usage: verify <root> --baseline <file>");
+    const maxDepth = resolveScanMaxDepthFlag(flags);
+    if (maxDepth === undefined) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
+    }
     const result = await runScan({
       root,
       policyPack: resolvePolicyPack(flags),
+      maxDepth,
     });
     const added = verifyAgainstBaseline(result.findings, readBaseline(resolve(baseline)));
     printCliBanner("root");
@@ -232,6 +261,12 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
+    const maxDepth = resolveScanMaxDepthFlag(flags);
+    if (maxDepth === undefined) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
+    }
 
     printScanBanner({
       version: currentVersion(),
@@ -239,23 +274,34 @@ async function main(): Promise<void> {
       policy,
     });
 
-    const result = await runScan({
-      root,
-      policyPack: policy,
-      reporter: createScanReporter(),
-    });
+    const reporter = createScanReporter({ scanRoot: root });
+    let result;
+    try {
+      result = await runScan({
+        root,
+        policyPack: policy,
+        maxDepth,
+        reporter,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      printScanResultFailed(message);
+      process.exitCode = 1;
+      return;
+    }
 
-    console.error("");
     try {
       if (out && format) {
         assertOutputExtension(out, format);
         const body = renderScanOutput(result, format);
         writeFileSync(resolve(out), body);
+        printScanResultHeading();
         console.log(`Wrote ${out}`);
       } else if (format) {
         process.stdout.write(renderScanOutput(result, format));
       } else {
-        console.log(formatScanSummary(result));
+        printScanResultHeading();
+        printScanSummary(result);
       }
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));

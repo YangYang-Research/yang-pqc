@@ -71,6 +71,7 @@ rules:
       - "\\bSHA-256\\b"
       - "sha-256"
       - "SHA256"
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, ci_release_integrity]
     post_quantum: classical_weak
     nist_status: transition
     recommend: [SHA-384, SHA-512]

@@ -1,11 +1,12 @@
 import { createPrivateKey, createPublicKey, X509Certificate } from "node:crypto";
-import { relative, resolve } from "node:path";
+import { relative } from "node:path";
 import { loadPolicyPack } from "../policy/load.js";
 import type { CbomFinding, PolicyRule } from "../types.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
-import { readFileBufferBounded } from "./io.js";
-import { walkFilesParallel } from "./walk.js";
+import type { ScanInventory } from "./inventory.js";
+import type { ScanFileStore } from "./file-store.js";
 import { type ScanContentCache, hashBufferSha384 } from "./content-cache.js";
+import type { ScanPathProgress } from "./progress.js";
 
 export type CachedMaterialHit = {
   rule_id: string;
@@ -24,12 +25,7 @@ export type CachedMaterialHit = {
 };
 import { internString } from "./intern.js";
 
-const KEY_EXT = /\.(pem|crt|cer|key|pub)$/i;
-const KEY_BASENAME = /^(id_rsa|id_ecdsa|id_ed25519|id_dsa|authorized_keys)(\.pub)?$/i;
-
-function acceptKeyFile(name: string): boolean {
-  return KEY_EXT.test(name) || KEY_BASENAME.test(name);
-}
+export { isKeyMaterialFileName } from "./routes.js";
 
 function ruleMeta(rules: PolicyRule[], id: string): PolicyRule | undefined {
   return rules.find((r) => r.id === id);
@@ -204,27 +200,39 @@ function inspectBuffer(buf: Buffer, absFile: string, rules: PolicyRule[]): Cache
   return hits;
 }
 
-export async function scanKeyMaterial(
-  root: string,
-  packId: string,
+export function scanKeyAtFile(
+  absRoot: string,
+  absFile: string,
+  rules: PolicyRule[],
+  store: ScanFileStore,
   cache?: ScanContentCache,
-): Promise<CbomFinding[]> {
-  const absRoot = resolve(root);
-  const { rules } = loadPolicyPack(packId);
-  const files = await walkFilesParallel(absRoot, ({ name }) => acceptKeyFile(name), { maxDepth: 10 });
+): CbomFinding[] {
+  const buf = store.getBuffer(absFile);
+  if (!buf) return [];
+  const hash = hashBufferSha384(buf);
+  let hits: CachedMaterialHit[] | undefined = cache?.get<CachedMaterialHit[]>(hash);
+  if (!hits) {
+    hits = inspectBuffer(buf, absFile, rules);
+    cache?.set(hash, hits);
+  }
+  return hits.map((h) => hitToFinding(h, rules, absRoot, absFile));
+}
 
-  const unique = [...new Set(files)];
+export async function scanKeyMaterial(
+  inventory: ScanInventory,
+  packId: string,
+  store: ScanFileStore,
+  cache?: ScanContentCache,
+  onPath?: ScanPathProgress,
+): Promise<CbomFinding[]> {
+  const absRoot = inventory.scanRoot;
+  const { rules } = loadPolicyPack(packId);
+
   const batches = await Promise.all(
-    unique.map(async (absFile) => {
-      const buf = readFileBufferBounded(absFile);
-      if (!buf) return [] as CbomFinding[];
-      const hash = hashBufferSha384(buf);
-      let hits: CachedMaterialHit[] | undefined = cache?.get<CachedMaterialHit[]>(hash);
-      if (!hits) {
-        hits = inspectBuffer(buf, absFile, rules);
-        cache?.set(hash, hits);
-      }
-      return hits.map((h) => hitToFinding(h, rules, absRoot, absFile));
+    inventory.keyPaths.map(async (absFile) => {
+      const rel = relative(absRoot, absFile).replaceAll("\\", "/");
+      onPath?.(rel);
+      return scanKeyAtFile(absRoot, absFile, rules, store, cache);
     }),
   );
 
