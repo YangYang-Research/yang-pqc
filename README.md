@@ -1,5 +1,7 @@
 # @yangyangxresearch/yang-pqc-scan
 
+Repository: [YangYang-Research/yang-pqc](https://github.com/YangYang-Research/yang-pqc)
+
 Post-quantum cryptography inventory (CBOM) scanner for application repos. Produces JSON, Markdown, CycloneDX 1.6, and SARIF 2.1; supports CI baseline gates for **new** findings only.
 
 ## Requirements

@@ -28,5 +28,13 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "tsx": "^4.19.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YangYang-Research/yang-pqc.git"
+  },
+  "homepage": "https://github.com/YangYang-Research/yang-pqc#readme",
+  "bugs": {
+    "url": "https://github.com/YangYang-Research/yang-pqc/issues"
   }
 }
