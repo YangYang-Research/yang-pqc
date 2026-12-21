@@ -1,0 +1,2 @@
+id: yyng-default
+# Merges every other pack under policy/packs/ (see defaultMergedPackIds in src/policy/load.ts).

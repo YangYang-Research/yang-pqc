@@ -1,4 +1,4 @@
-# @yangyangxresearch/yang-pqc-scan
+# @yangyangxresearch/yang-pqc
 
 Repository: [YangYang-Research/yang-pqc](https://github.com/YangYang-Research/yang-pqc)
 
@@ -7,48 +7,121 @@ Post-quantum cryptography inventory (CBOM) scanner for application repos. Produc
 ## Requirements
 
 - Node.js 20+
-- [ripgrep](https://github.com/BurntSushi/ripgrep) (`rg`) on `PATH`
+
+Ripgrep ships with the package (`@vscode/ripgrep`). System `rg` on `PATH` is an optional fallback.
 
 ## Install
 
+**From npm (after publish)**
+
 ```bash
-npm install -D @yangyangxresearch/yang-pqc-scan
+npm install -D @yangyangxresearch/yang-pqc
+npx @yangyangxresearch/yang-pqc scan --path .
 ```
+
+Unscoped `npx yang-pqc` does **not** resolve this package — use `@yangyangxresearch/yang-pqc` or a local clone below.
+
+**From a git clone (before publish)**
+
+```bash
+git clone https://github.com/YangYang-Research/yang-pqc.git
+cd yang-pqc && npm ci && npm run build
+node dist/cli.js scan /path/to/repo
+# one-off from any directory:
+npx --package /path/to/yang-pqc yang-pqc scan --path .
+# or link globally once:
+npm link && yang-pqc scan --path .
+```
+
+## Invoking the CLI
+
+| Where you run | Command |
+|---------------|---------|
+| Inside `yang-pqc` (after `npm ci`) | `npx yang-pqc scan …` |
+| Any folder (local clone, **not on npm yet**) | `npx --package /path/to/yang-pqc yang-pqc scan …` |
+| Machine-wide (once) | `cd yang-pqc && npm link` → `yang-pqc scan …` |
+| After `npm publish` | `npx @yangyangxresearch/yang-pqc scan …` |
+
+`npx yang-pqc` from another repo (e.g. `yangyang` monorepo) hits the public npm name and 404s until publish.
 
 ## Commands
 
 ```bash
-# Full scan (JSON to stdout)
-npx yang-pqc-scan scan /path/to/repo --policy default
+# Console summary (full export table UI planned later)
+npx @yangyangxresearch/yang-pqc scan --path /path/to/repo --policy yyng-default
 
-# Reports
-npx yang-pqc-scan scan . \
-  -o cbom.json \
-  --report report.md \
-  --cyclonedx bom.cdx.json \
-  --sarif results.sarif
+# Export JSON to stdout or file
+npx @yangyangxresearch/yang-pqc scan --path . -f json
 
-# CI baseline (commit .pqc-baseline.json in the repo under scan)
-npx yang-pqc-scan baseline create . -o .pqc-baseline.json
-npx yang-pqc-scan verify . --baseline .pqc-baseline.json
+# Write file (extension must match -f)
+npx @yangyangxresearch/yang-pqc scan --path . -f json -o cbom.json
+npx @yangyangxresearch/yang-pqc scan --path . -f sarif -o results.sarif
 
-npx yang-pqc-scan update-check
-npx yang-pqc-scan update --yes
+# Policy packs
+npx @yangyangxresearch/yang-pqc policy --list
+npx @yangyangxresearch/yang-pqc policy --show yyng-default
+npx @yangyangxresearch/yang-pqc policy --set-policy              # interactive menu (TTY)
+npx @yangyangxresearch/yang-pqc policy --set-policy yyng-pqc-compliance
+
+# Baseline (commit .pqc-baseline.json in the repo under scan)
+npx @yangyangxresearch/yang-pqc baseline create . -o .pqc-baseline.json
+npx @yangyangxresearch/yang-pqc verify . --baseline .pqc-baseline.json
+
+npx @yangyangxresearch/yang-pqc update --yes
 ```
 
 ### Scan flags
 
 | Flag | Description |
 |------|-------------|
-| `--policy` | Pack id (`default` merges YangYang + NIST IR 8547 + NSA 2026) |
-| `--skip-deps` | Skip lockfile / manifest dependency CBOM |
-| `--deps-only` | Only dependency layer |
-| `--cert-dir` | Scan `.pem`/`.crt` for classical keys (P1 review) |
-| `--exclude` | Extra ripgrep exclude glob |
+| `--path` / `-p` | Repository path to scan (required) |
+| `-f` / `--format` | `json`, `md`, `cyclonedx`, `sarif` (stdout if no `-o`) |
+| `-o` / `--output` | Output filename (**requires `-f`**); extension must match format |
+| `--policy` | Pack id (`yyng-default` = full merge of every pack under `policy/packs/`) |
 
 ## Policy
 
+User default pack (`policy --set-policy`) is stored in `~/.yang-pqc/config.json` (override with `YANG_PQC_CONFIG`).
+
 YAML under [`policy/`](policy/): edit packs and `dependency-catalog.yaml` — do not hardcode catalog labels in TypeScript.
+
+| Pack id | Standard / intent |
+|---------|-------------------|
+| `yyng-default` | Merges **all** other packs (`yyng-pqc-compliance` first, then A→Z) |
+| `yyng-pqc-compliance` | Yang product crypto baseline (JWT, TLS, PEM, PQC markers) |
+| `nist-ir8547` | Light NIST IR 8547 overlay |
+| `nist-ir8547-full` | Broader IR 8547 transition (PK, TLS, hashes) |
+| `nsa-2026-urgent` | NSA urgent classical curves / EdDSA |
+| `cnsa-2.0` | CNSA 2.0 param sets (ML-KEM-1024, ML-DSA-87, AES-256) |
+| `nist-sp800-131a` | SP 800-131A classical disallowed/deprecated |
+| `bsi-tr-02102` | BSI TR-02102 hybrid / EU migration |
+| `eu-pqc-joint-2030` | EU joint statement (2030 sensitive data) |
+| `pci-dss-crypto` | PCI-style TLS/symmetric bans |
+| `sp800-208-firmware` | LMS/XMSS firmware signing |
+| `mozilla-intermediate-tls` | Mozilla Intermediate TLS hygiene |
+| `pqc-inventory-positive` | Info-only PQC presence markers |
+
+```bash
+npx @yangyangxresearch/yang-pqc scan --path . --policy cnsa-2.0
+```
+
+**TLS** (`category: tls` in `yyng-pqc-compliance`): deprecated protocols (SSLv3/TLS1.0–1.1), classical cipher/KEX strings, TLS 1.2-only caps, PQ/hybrid OK markers (`X25519MLKEM768`), PEM/X.509 classical cert hints. Config walk picks up `wrangler.toml` (`min_tls_version`), nginx, `openssl.cnf`, Caddy/Traefik/HAProxy, and `*ingress*` / gateway YAML.
+
+**Public / private key material:** ripgrep hits PKCS#8/SPKI (`BEGIN PUBLIC KEY`), RSA/EC/DSA PEM, OpenSSH `.pub` / `authorized_keys`, plus a tree walk that parses PEM and `ssh-*` lines (`rsa-classical`, `ecdsa-ecdh-kex`, `asymmetric-pkcs8-pem`, `asymmetric-openssh-pub`, `tls-x509-classical-key`).
+
+## Performance
+
+Scan path is optimized for large monorepos without changing policy semantics:
+
+| Technique | Implementation |
+|-----------|----------------|
+| Parallel directory walk | `walkFilesParallel` — subtrees via `Promise.all` (config + key material) |
+| Bounded read / binary skip | First 512-byte probe + 2 MB cap (`readFileTextBounded`); ripgrep `--max-filesize 2M` |
+| Pattern matching | Bundled **ripgrep** with batched `-e` patterns (~96 per process), not one spawn per regex |
+| AST prefilter | TypeScript program only for files whose text matches policy literal needles or JWT algs |
+| Content hash cache | SHA-384 of file body → reuse parse hits for duplicate vendor trees (per scan) |
+| String interning | Hot paths/rule ids/paths deduped in-process |
+**Not yet** (roadmap): Tree-sitter incremental AST, intraprocedural constant propagation, native Hyperscan/Aho-Corasick in-process (rg already multi-pattern), true mmap (Node uses bounded `read` instead).
 
 ## Development
 

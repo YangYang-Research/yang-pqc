@@ -1,14 +1,17 @@
-export type QuantumImpact = "shor_broken" | "grover_weakened" | "classical_weak" | "ok";
+/** Post-quantum risk class for a classical primitive (not NIST category). */
+export type PostQuantumImpact = "shor_broken" | "grover_weakened" | "classical_weak" | "ok";
+/** @deprecated Use PostQuantumImpact */
+export type QuantumImpact = PostQuantumImpact;
 export type NistStatus = "allowed" | "deprecated" | "disallowed" | "transition";
 export type FindingSource = "code" | "dependency" | "config" | "cert";
 export type Priority = "P1" | "P2" | "P3";
-export type Severity = "error" | "warning" | "info";
+export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
 export interface PolicyRule {
   id: string;
   category: string;
   patterns: string[];
-  quantum: QuantumImpact;
+  post_quantum: PostQuantumImpact;
   nist_status: NistStatus;
   recommend: string[];
   priority: Priority;
@@ -37,7 +40,7 @@ export interface CbomFinding {
   algorithm?: string;
   role?: string;
   location: ScanLocation;
-  quantum_impact: QuantumImpact;
+  post_quantum_impact: PostQuantumImpact;
   nist_status: NistStatus;
   policy_violations: string[];
   recommended: string[];
@@ -71,12 +74,14 @@ export interface ScanResult {
 
 export type InventoryBaseline = Record<string, Record<string, number>>;
 
+export interface ScanReporter {
+  phase(name: string, detail?: string): void;
+  phaseDone(name: string, findingCount: number): void;
+  note(message: string): void;
+}
+
 export interface ScanOptions {
   root: string;
   policyPack: string;
-  skipDeps?: boolean;
-  depsOnly?: boolean;
-  includeLockfilesInRipgrep?: boolean;
-  excludeGlobs?: string[];
-  certDir?: string;
+  reporter?: ScanReporter;
 }

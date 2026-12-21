@@ -1,27 +1,31 @@
 {
-  "name": "@yangyangxresearch/yang-pqc-scan",
+  "name": "@yangyangxresearch/yang-pqc",
   "version": "0.1.0",
   "description": "Post-quantum cryptography inventory (CBOM) scanner with CI baseline",
   "type": "module",
   "bin": {
-    "yang-pqc-scan": "./dist/cli.js",
-    "pqc-cbom": "./dist/cli.js"
+    "yang-pqc": "./bin/yang-pqc.js",
+    "pqc-cbom": "./bin/pqc-cbom.js",
+    "yang-pqc-scan": "./bin/yang-pqc-scan.js"
   },
   "files": [
+    "bin",
     "dist",
     "policy",
     "schemas"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && chmod +x bin/*.js",
     "test": "node --import tsx --test test/**/*.test.ts",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "prepare": "npm run build"
   },
   "engines": {
     "node": ">=20"
   },
   "license": "MIT",
   "dependencies": {
+    "@vscode/ripgrep": "^1.18.0",
     "typescript": "^5.7.2",
     "yaml": "^2.8.1"
   },

@@ -1,0 +1,104 @@
+id: cnsa-2.0
+rules:
+  - id: cnsa-ml-kem-not-1024
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM-512"
+      - "ML-KEM-768"
+      - "mlkem512"
+      - "mlkem768"
+      - "Kyber512"
+      - "Kyber768"
+    post_quantum: ok
+    nist_status: transition
+    recommend: [ML-KEM-1024]
+    priority: P1
+    severity: high
+    policy_violations: [cnsa2.kem.require_mlkem1024]
+  - id: cnsa-ml-kem-1024-ok
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM-1024"
+      - "mlkem1024"
+      - "Kyber1024"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: cnsa-ml-dsa-not-87
+    category: asymmetric_sig
+    patterns:
+      - "ML-DSA-44"
+      - "ML-DSA-65"
+      - "ml-dsa-44"
+      - "ml-dsa-65"
+    post_quantum: ok
+    nist_status: transition
+    recommend: [ML-DSA-87]
+    priority: P1
+    severity: high
+    policy_violations: [cnsa2.sig.require_mldsa87]
+  - id: cnsa-ml-dsa-87-ok
+    category: asymmetric_sig
+    patterns:
+      - "ML-DSA-87"
+      - "ml-dsa-87"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: cnsa-aes-not-256
+    category: symmetric
+    patterns:
+      - "AES-128"
+      - "AES-192"
+      - "aes-128"
+      - "aes-192"
+      - "AES_128"
+      - "AES_192"
+    post_quantum: grover_weakened
+    nist_status: disallowed
+    recommend: [AES-256-GCM]
+    priority: P1
+    severity: high
+    policy_violations: [cnsa2.sym.aes256_only]
+  - id: cnsa-hash-not-sha384
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]sha256"
+      - "\\bSHA-256\\b"
+      - "sha-256"
+      - "SHA256"
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [SHA-384, SHA-512]
+    priority: P2
+    severity: medium
+    policy_violations: [cnsa2.hash.sha384_or_512]
+  - id: cnsa-classical-pk
+    category: asymmetric_sig
+    patterns:
+      - "\\bRSA\\b"
+      - "rsaEncryption"
+      - "prime256v1"
+      - "secp256r1"
+      - "P-256"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-KEM-1024, ML-DSA-87]
+    priority: P1
+    severity: critical
+    policy_violations: [cnsa2.pk.classical_deprecated]
+  - id: cnsa-eddsa-transition
+    category: asymmetric_sig
+    patterns:
+      - "\\bEd25519\\b"
+      - "\\bEdDSA\\b"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-87]
+    priority: P1
+    severity: high
+    policy_violations: [cnsa2.sig.eddsa_transition]

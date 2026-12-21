@@ -27,7 +27,7 @@
         "source",
         "rule_id",
         "location",
-        "quantum_impact",
+        "post_quantum_impact",
         "nist_status",
         "recommended",
         "priority",
@@ -35,6 +35,12 @@
         "fingerprint"
       ],
       "properties": {
+        "severity": {
+          "enum": ["info", "low", "medium", "high", "critical"]
+        },
+        "post_quantum_impact": {
+          "enum": ["shor_broken", "grover_weakened", "classical_weak", "ok"]
+        },
         "id": { "type": "string" },
         "source": { "enum": ["code", "dependency", "config", "cert"] },
         "rule_id": { "type": "string" },

@@ -7,7 +7,9 @@ import { scanWithRipgrep } from "./ripgrep.js";
 import { scanDependencies } from "./deps.js";
 import { scanConfigFiles } from "./config.js";
 import { scanTypeScriptAst } from "./typescript.js";
-import { scanCertDir } from "./tls.js";
+import { scanKeyMaterial } from "./material.js";
+import { ScanContentCache } from "./content-cache.js";
+import { resetInternPool } from "./intern.js";
 
 function toolVersion(): string {
   try {
@@ -22,9 +24,13 @@ function toolVersion(): string {
 
 function dedupe(findings: CbomFinding[]): CbomFinding[] {
   const seen = new Set<string>();
+  const seenLoc = new Set<string>();
   const out: CbomFinding[] = [];
   for (const f of findings) {
+    const locKey = `${f.rule_id}\0${f.location.path}\0${f.location.line ?? 0}`;
+    if (seenLoc.has(locKey)) continue;
     if (seen.has(f.fingerprint)) continue;
+    seenLoc.add(locKey);
     seen.add(f.fingerprint);
     out.push(f);
   }
@@ -40,42 +46,54 @@ function summarize(findings: CbomFinding[]): ScanSummary {
   for (const f of findings) {
     by_priority[f.priority]++;
     by_source[f.source]++;
-    if (f.quantum_impact === "shor_broken") shor_broken++;
+    if (f.post_quantum_impact === "shor_broken") shor_broken++;
   }
   return { total: findings.length, by_priority, by_source, shor_broken };
 }
 
-export function runScan(opts: ScanOptions): ScanResult {
+export async function runScan(opts: ScanOptions): Promise<ScanResult> {
+  resetInternPool();
+  const contentCache = new ScanContentCache();
   const root = resolve(opts.root);
   const { packId, rules } = loadPolicyPack(opts.policyPack);
   const findings: CbomFinding[] = [];
+  const r = opts.reporter;
 
-  if (!opts.depsOnly) {
-    findings.push(
-      ...scanWithRipgrep(root, rules, {
-        includeLockfiles: opts.includeLockfilesInRipgrep,
-        extraExcludes: opts.excludeGlobs,
-      }),
-    );
-    findings.push(...scanConfigFiles(root, packId));
-    findings.push(...scanTypeScriptAst(root, rules));
-  }
+  r?.phase("Source code (ripgrep)", root);
+  const rg = scanWithRipgrep(root, rules, {});
+  findings.push(...rg);
+  r?.phaseDone("Source code (ripgrep)", rg.length);
 
-  if (!opts.skipDeps) {
-    findings.push(...scanDependencies(root));
-  }
+  r?.phase("Config (wrangler, TLS blocks, …)", root);
+  const cfg = await scanConfigFiles(root, packId, contentCache);
+  findings.push(...cfg);
+  r?.phaseDone("Config", cfg.length);
 
-  if (opts.certDir) {
-    findings.push(...scanCertDir(root, opts.certDir));
-  }
+  r?.phase("TypeScript AST", root);
+  const ts = scanTypeScriptAst(root, rules);
+  findings.push(...ts);
+  r?.phaseDone("TypeScript AST", ts.length);
+
+  r?.phase("Key material (PEM, .pub)", root);
+  const material = await scanKeyMaterial(root, packId, contentCache);
+  findings.push(...material);
+  r?.phaseDone("Key material", material.length);
+
+  r?.phase("Dependencies (manifest / lockfile)", root);
+  const deps = scanDependencies(root);
+  findings.push(...deps);
+  r?.phaseDone("Dependencies", deps.length);
 
   const merged = dedupe(findings).filter(
-    (f) => !(f.severity === "info" && f.quantum_impact === "ok"),
+    (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
   );
+  if (r && merged.length !== findings.length) {
+    r.note(`After dedupe: ${merged.length} findings (raw ${findings.length})`);
+  }
 
   return {
     schema_version: 1,
-    tool: { name: "@yangyangxresearch/yang-pqc-scan", version: toolVersion() },
+    tool: { name: "@yangyangxresearch/yang-pqc", version: toolVersion() },
     scanned_at: new Date().toISOString(),
     root,
     policy_pack: packId,

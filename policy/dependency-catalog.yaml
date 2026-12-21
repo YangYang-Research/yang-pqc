@@ -11,7 +11,7 @@ packages:
     pqc_posture: hybrid_capable
     crypto_role: jwt
     known_algorithms: [HS384, RS256, ES256]
-    recommended_upgrade: [Prefer HS384 for symmetric JWT per YangYang policy]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT per yyng-pqc-compliance]
     priority: P2
   - ecosystem: npm
     name: crypto-js

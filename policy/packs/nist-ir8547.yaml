@@ -3,16 +3,16 @@ rules:
   - id: nist-rsa-any
     category: asymmetric_sig
     patterns: ['\bRSA\b', 'rsaEncryption']
-    quantum: shor_broken
+    post_quantum: shor_broken
     nist_status: deprecated
     recommend: [ML-DSA-65, ML-KEM-768]
     priority: P1
-    severity: warning
+    severity: high
   - id: nist-sha1-disallowed
     category: hash
     patterns: ['sha-?1\b', 'SHA-1']
-    quantum: classical_weak
+    post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]
     priority: P1
-    severity: error
+    severity: critical

@@ -1,0 +1,101 @@
+id: nist-sp800-131a
+rules:
+  - id: sp131a-tdes-3des
+    category: symmetric
+    patterns:
+      - "3DES"
+      - "3des"
+      - "DES-EDE3"
+      - "triple-des"
+      - "des-ede3-cbc"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [AES-256-GCM]
+    priority: P1
+    severity: critical
+    policy_violations: [sp800131a.sym.tdes_disallowed]
+  - id: sp131a-des
+    category: symmetric
+    patterns:
+      - "\\bDES\\b"
+      - "des-cbc"
+      - "DES-CBC"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [AES-256-GCM]
+    priority: P1
+    severity: critical
+    policy_violations: [sp800131a.sym.des_disallowed]
+  - id: sp131a-sha1
+    category: hash
+    patterns:
+      - "sha-?1\\b"
+      - "SHA-1"
+      - "createHash\\(\\s*['\"]sha1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [SHA-384]
+    priority: P1
+    severity: critical
+    policy_violations: [sp800131a.hash.sha1_disallowed]
+  - id: sp131a-md5
+    category: hash
+    patterns:
+      - "\\bMD5\\b"
+      - "createHash\\(\\s*['\"]md5"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [SHA-384]
+    priority: P1
+    severity: critical
+    policy_violations: [sp800131a.hash.md5_disallowed]
+  - id: sp131a-rsa-weak
+    category: asymmetric_sig
+    patterns:
+      - "RSA 1024"
+      - "RSA1024"
+      - "rsa-1024"
+      - "modulusLength:\\s*1024"
+      - "2048\\s*bit\\s*RSA"
+    post_quantum: shor_broken
+    nist_status: disallowed
+    recommend: [RSA 3072+ interim, ML-DSA-65]
+    priority: P1
+    severity: high
+    policy_violations: [sp800131a.rsa.key_length]
+  - id: sp131a-dh-weak
+    category: asymmetric_kem
+    patterns:
+      - "DH1024"
+      - "dh-1024"
+      - "FFDHE1024"
+      - "modp1024"
+    post_quantum: shor_broken
+    nist_status: disallowed
+    recommend: [ML-KEM-768]
+    priority: P1
+    severity: high
+    policy_violations: [sp800131a.dh.weak_group]
+  - id: sp131a-dsa
+    category: asymmetric_sig
+    patterns:
+      - "-----BEGIN DSA PRIVATE KEY-----"
+      - "\\bDSA\\b"
+      - "dsaEncryption"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65]
+    priority: P1
+    severity: high
+    policy_violations: [sp800131a.sig.dsa_deprecated]
+  - id: sp131a-aes-128-legacy
+    category: symmetric
+    patterns:
+      - "AES-128"
+      - "AES_128_GCM"
+    post_quantum: grover_weakened
+    nist_status: deprecated
+    recommend: [AES-256-GCM]
+    priority: P2
+    severity: medium
+    policy_violations: [sp800131a.sym.aes128_deprecated]

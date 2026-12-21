@@ -1,3 +1,34 @@
+# FIPS 203 / 204 parameter sets — yyng-pqc-compliance `recommend[]` uses these ids only
+ml_kem:
+  yyng_default: ML-KEM-768
+  sets:
+    - id: ML-KEM-512
+      fips_203: true
+      nist_security_category: 1
+      note: Not the yyng default; use only for interoperability constraints
+    - id: ML-KEM-768
+      fips_203: true
+      nist_security_category: 3
+      yyng_default: true
+      note: Default KEM for RSA/ECDH/DH replacement and standalone KEM
+    - id: ML-KEM-1024
+      fips_203: true
+      nist_security_category: 5
+      note: Higher margin; use when policy requires category 5
+  hybrid_tls_envelope:
+    yyng_default: X25519MLKEM768
+    note: X25519 + ML-KEM-768 (see envelope-v3 X25519-MLKEM768-HKDF-SHA384-A256GCM)
+ml_dsa:
+  yyng_default: ML-DSA-65
+  sets:
+    - id: ML-DSA-44
+      fips_204: true
+    - id: ML-DSA-65
+      fips_204: true
+      yyng_default: true
+    - id: ML-DSA-87
+      fips_204: true
+
 # Classical role -> PQC recommendations (display keys only; detail in rule recommend[])
 roles:
   asymmetric_kem:

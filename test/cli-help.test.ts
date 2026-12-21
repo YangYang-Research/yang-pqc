@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const cli = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
+
+function run(args: string[]): string {
+  const r = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  return r.stdout;
+}
+
+test("scan -h lists scan options", () => {
+  const out = run(["scan", "-h"]);
+  assert.match(out, /Yang-PQC - CBOM \/ PQC Inventory Scan/);
+  assert.match(out, /--policy/);
+  assert.match(out, /--format/);
+});
+
+test("scan --help lists scan options", () => {
+  const out = run(["scan", "--help"]);
+  assert.match(out, /sarif/);
+  assert.match(out, /--output/);
+});
+
+test("policy without subcommand prints usage like policy -h", () => {
+  const bare = spawnSync(process.execPath, [cli, "policy"], { encoding: "utf8" });
+  const help = spawnSync(process.execPath, [cli, "policy", "-h"], { encoding: "utf8" });
+  assert.equal(bare.status, 0, bare.stderr || bare.stdout);
+  assert.equal(help.status, 0, help.stderr || help.stdout);
+  assert.equal(bare.stdout, help.stdout);
+});
+
+test("policy rejects positional subcommands", () => {
+  const r = spawnSync(process.execPath, [cli, "policy", "list"], { encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /--list/);
+});
+
+test("policy --set-policy without pack fails outside TTY", () => {
+  const r = spawnSync(process.execPath, [cli, "policy", "--set-policy"], { encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /Pass a pack id/);
+  assert.match(r.stderr, /^\s+yyng-default\s+\(/m);
+});
+
+test("policy --set-policy persists via config env", () => {
+  const prev = process.env.YANG_PQC_CONFIG;
+  const cfg = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-test-policy-config.json");
+  process.env.YANG_PQC_CONFIG = cfg;
+  try {
+    const set = spawnSync(process.execPath, [cli, "policy", "--set-policy", "yyng-default"], {
+      encoding: "utf8",
+    });
+    assert.equal(set.status, 0, set.stderr || set.stdout);
+    assert.match(set.stdout, /Default policy pack: yyng-default/);
+  } finally {
+    if (prev === undefined) delete process.env.YANG_PQC_CONFIG;
+    else process.env.YANG_PQC_CONFIG = prev;
+  }
+});
+
+test("policy --list runs", () => {
+  const prev = process.env.YANG_PQC_CONFIG;
+  const cfg = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-policy-list-config.json");
+  process.env.YANG_PQC_CONFIG = cfg;
+  try {
+    const set = spawnSync(process.execPath, [cli, "policy", "--set-policy", "yyng-default"], {
+      encoding: "utf8",
+    });
+    assert.equal(set.status, 0, set.stderr || set.stdout);
+    const r = spawnSync(process.execPath, [cli, "policy", "--list"], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.match(r.stdout, /\| id\s+\| rules \| default \|/);
+    assert.match(r.stdout, /^\| yyng-default\s+\| \d+\s+\| x/m);
+    assert.match(r.stdout, /\| yyng-default\s+\| 88\s+\| x/);
+    assert.match(r.stdout, /cnsa-2\.0/);
+    assert.doesNotMatch(r.stdout, /nist-ir8547\s+\| 2\s+\| x/);
+  } finally {
+    if (prev === undefined) delete process.env.YANG_PQC_CONFIG;
+    else process.env.YANG_PQC_CONFIG = prev;
+  }
+});
+
+test("scan without path prints usage like scan -h", () => {
+  const bare = spawnSync(process.execPath, [cli, "scan"], { encoding: "utf8" });
+  const help = spawnSync(process.execPath, [cli, "scan", "-h"], { encoding: "utf8" });
+  assert.equal(bare.status, 0, bare.stderr || bare.stdout);
+  assert.equal(help.status, 0, help.stderr || help.stdout);
+  assert.equal(bare.stdout, help.stdout);
+});
+
+test("scan --path accepts repository path", () => {
+  const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/sample-repo");
+  const r = spawnSync(process.execPath, [cli, "scan", "--path", fixture], {
+    encoding: "utf8",
+  });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+});
+
+test("scan rejects bare positional path", () => {
+  const r = spawnSync(process.execPath, [cli, "scan", "."], { encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /--path/);
+});
+
+test("top-level -h lists commands only", () => {
+  const out = run(["-h"]);
+  assert.match(out, /Commands:/);
+  assert.match(out, /scan/);
+  assert.match(out, /policy/);
+  assert.match(out, /baseline/);
+  assert.match(out, /verify/);
+  assert.match(out, /\bdiff\b/);
+  assert.match(out, /update/);
+  assert.match(out, /version/);
+});

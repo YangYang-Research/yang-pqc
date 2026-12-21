@@ -1,11 +1,10 @@
 import type { ScanResult } from "../types.js";
 import type { CbomFinding } from "../types.js";
+import { sarifLevel } from "../severity.js";
 
 function level(f: CbomFinding): string {
-  if (f.priority === "P1") return "error";
-  if (f.severity === "error") return "error";
-  if (f.severity === "warning") return "warning";
-  return "note";
+  if (f.priority === "P1" && (f.severity === "critical" || f.severity === "high")) return "error";
+  return sarifLevel(f.severity);
 }
 
 export function renderSarif(result: ScanResult): object {
@@ -38,7 +37,7 @@ export function renderSarif(result: ScanResult): object {
         },
       ],
       properties: {
-        quantum_impact: f.quantum_impact,
+        post_quantum_impact: f.post_quantum_impact,
         priority: f.priority,
         source: f.source,
       },
