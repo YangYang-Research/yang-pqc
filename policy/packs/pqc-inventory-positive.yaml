@@ -1,0 +1,66 @@
+id: pqc-inventory-positive
+rules:
+  - id: inv-ml-kem
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM"
+      - "mlkem"
+      - "Kyber"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: inv-ml-dsa
+    category: asymmetric_sig
+    patterns:
+      - "ML-DSA"
+      - "ml-dsa"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: inv-slh-dsa
+    category: asymmetric_sig
+    patterns:
+      - "SLH-DSA"
+      - "SPHINCS"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: inv-hybrid-tls
+    category: tls
+    patterns:
+      - "X25519MLKEM768"
+      - "MLKEM768"
+      - "tls_pqc"
+      - "pq-key-exchange"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: inv-hs384
+    category: jwt
+    patterns:
+      - "\\bHS384\\b"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: inv-sha384-plus
+    category: hash
+    patterns:
+      - "SHA-384"
+      - "SHA-512"
+      - "sha384"
+      - "sha512"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info

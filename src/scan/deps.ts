@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadDependencyCatalog } from "../policy/load.js";
-import type { CbomFinding, Priority, QuantumImpact } from "../types.js";
+import type { CbomFinding, PostQuantumImpact, Priority } from "../types.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import { collectNpmDeps, hasNpmLock } from "./deps/npm.js";
 import { collectGoDeps } from "./deps/go.js";
@@ -47,12 +47,12 @@ function missingLockFinding(root: string): CbomFinding {
     source: "dependency",
     rule_id,
     location: { path: rel, line: null },
-    quantum_impact: "ok",
+    post_quantum_impact: "ok",
     nist_status: "allowed",
     policy_violations: [],
     recommended: ["Add package-lock.json, pnpm-lock.yaml, or yarn.lock for transitive CBOM"],
     priority: "P3",
-    severity: "warning",
+    severity: "medium",
     notes: "lock_missing",
     fingerprint: fp,
   };
@@ -89,7 +89,8 @@ function depToFindings(
       : [entry.recommended_upgrade]
     : ["Review vendor PQC roadmap"];
 
-  const quantum: QuantumImpact = posture === "classical_only" ? "shor_broken" : "classical_weak";
+  const quantum: PostQuantumImpact =
+    posture === "classical_only" ? "shor_broken" : "classical_weak";
   const priority = (entry?.priority ?? pattern?.priority ?? "P2") as Priority;
 
   return [
@@ -98,12 +99,12 @@ function depToFindings(
       source: "dependency",
       rule_id,
       location: { path: relManifest, line: null },
-      quantum_impact: quantum,
+      post_quantum_impact: quantum,
       nist_status: "transition",
       policy_violations: [],
       recommended: rec,
       priority,
-      severity: posture === "classical_only" ? "warning" : "info",
+      severity: posture === "classical_only" ? "high" : "low",
       package: { ecosystem, name, version, scope },
       crypto_role: entry?.crypto_role ?? pattern?.crypto_role,
       known_algorithms: entry?.known_algorithms,

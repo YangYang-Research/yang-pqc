@@ -1,0 +1,49 @@
+id: sp800-208-firmware
+rules:
+  - id: sp208-lms-ok
+    category: firmware_sig
+    patterns:
+      - "\\bLMS\\b"
+      - "Leighton-Micali"
+      - "HSS/LMS"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: sp208-xmss-ok
+    category: firmware_sig
+    patterns:
+      - "\\bXMSS\\b"
+      - "XMSSMT"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: sp208-classical-firmware-sig
+    category: firmware_sig
+    patterns:
+      - "firmware.?sign"
+      - "secure.?boot"
+      - "UEFI"
+      - "edk2"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [LMS or XMSS per SP 800-208]
+    priority: P1
+    severity: high
+    policy_violations: [sp800208.sig.stateful_pq]
+  - id: sp208-ecdsa-firmware
+    category: firmware_sig
+    patterns:
+      - "ECDSA.*firmware"
+      - "RSA.*firmware"
+      - "codesign"
+      - "Authenticode"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [LMS, XMSS with state management]
+    priority: P1
+    severity: high
+    policy_violations: [sp800208.sig.classical_firmware]

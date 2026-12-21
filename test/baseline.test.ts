@@ -8,12 +8,12 @@ const f = (fp: string): CbomFinding => ({
   source: "code",
   rule_id: "test",
   location: { path: "a.ts", line: 1 },
-  quantum_impact: "classical_weak",
+  post_quantum_impact: "classical_weak",
   nist_status: "allowed",
   policy_violations: [],
   recommended: [],
   priority: "P2",
-  severity: "warning",
+  severity: "medium",
   fingerprint: fp,
 });
 

@@ -25,7 +25,7 @@ export function renderCycloneDx(result: ScanResult): object {
         type: "cryptographic-asset",
         name: `${f.rule_id}:${f.location.path}`,
         properties: [
-          { name: "yang:pqc:quantum_impact", value: f.quantum_impact },
+          { name: "yang:pqc:post_quantum_impact", value: f.post_quantum_impact },
           { name: "yang:pqc:recommended", value: f.recommended.join(",") },
           { name: "yang:pqc:priority", value: f.priority },
           { name: "yang:pqc:location", value: f.location.path },

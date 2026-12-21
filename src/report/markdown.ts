@@ -3,22 +3,22 @@ import type { ScanResult } from "../types.js";
 export function renderMarkdown(result: ScanResult): string {
   const s = result.summary;
   const lines: string[] = [
-    "# Báo cáo CBOM PQC",
+    "# PQC CBOM Report",
     "",
-    `- **Công cụ:** ${result.tool.name} v${result.tool.version}`,
-    `- **Thời điểm:** ${result.scanned_at}`,
-    `- **Thư mục:** \`${result.root}\``,
+    `- **Tool:** ${result.tool.name} v${result.tool.version}`,
+    `- **Scanned at:** ${result.scanned_at}`,
+    `- **Root:** \`${result.root}\``,
     `- **Policy:** ${result.policy_pack}`,
     "",
-    "## Tóm tắt",
+    "## Summary",
     "",
-    `| Chỉ số | Giá trị |`,
-    `|--------|---------|`,
-    `| Tổng finding | ${s.total} |`,
+    `| Metric | Value |`,
+    `|--------|-------|`,
+    `| Total findings | ${s.total} |`,
     `| P1 | ${s.by_priority.P1} |`,
     `| P2 | ${s.by_priority.P2} |`,
     `| P3 | ${s.by_priority.P3} |`,
-    `| Shor (bất đối xứng) | ${s.shor_broken} |`,
+    `| Post-quantum asymmetric (shor_broken) | ${s.shor_broken} |`,
     `| Code | ${s.by_source.code} |`,
     `| Dependency | ${s.by_source.dependency} |`,
     `| Config | ${s.by_source.config} |`,
@@ -28,7 +28,7 @@ export function renderMarkdown(result: ScanResult): string {
 
   const p1 = result.findings.filter((f) => f.priority === "P1").slice(0, 50);
   if (p1.length) {
-    lines.push("## Ưu tiên P1 (mẫu)", "");
+    lines.push("## P1 priority (sample)", "");
     for (const f of p1) {
       const loc = f.location.line ? `${f.location.path}:${f.location.line}` : f.location.path;
       const pkg = f.package ? ` (${f.package.name}@${f.package.version})` : "";
@@ -39,7 +39,7 @@ export function renderMarkdown(result: ScanResult): string {
 
   const deps = result.findings.filter((f) => f.source === "dependency").slice(0, 30);
   if (deps.length) {
-    lines.push("## Dependency", "");
+    lines.push("## Dependencies", "");
     for (const f of deps) {
       const pkg = f.package!;
       lines.push(
@@ -49,7 +49,12 @@ export function renderMarkdown(result: ScanResult): string {
     lines.push("");
   }
 
-  lines.push("## Phụ lục", "", "| rule | source | location | recommend |", "|------|--------|----------|-----------|");
+  lines.push(
+    "## Appendix",
+    "",
+    "| rule | source | location | recommend |",
+    "|------|--------|----------|-----------|",
+  );
   for (const f of result.findings) {
     const loc = f.location.line ? `${f.location.path}:${f.location.line}` : f.location.path;
     lines.push(`| ${f.rule_id} | ${f.source} | ${loc} | ${f.recommended.join("; ")} |`);

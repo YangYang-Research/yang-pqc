@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="${YANGYANG_ROOT:-/Users/lethanhphuc/Github/yangyang}"
-EXCLUDE="yang-deepseek-harness/**"
+CLI="$(dirname "$0")/../dist/cli.js"
 
-node "$(dirname "$0")/../dist/cli.js" scan "$ROOT" \
-  --policy default \
-  --exclude "$EXCLUDE" \
-  -o /tmp/yangyang-pqc-cbom.json \
-  --report /tmp/yangyang-pqc-report.md \
-  --cyclonedx /tmp/yangyang-pqc.cdx.json \
-  --sarif /tmp/yangyang-pqc.sarif
+common=(scan --path "$ROOT" --policy yyng-default)
+
+node "$CLI" "${common[@]}" -f json -o /tmp/yangyang-pqc-cbom.json
+node "$CLI" "${common[@]}" -f md -o /tmp/yangyang-pqc-report.md
+node "$CLI" "${common[@]}" -f cyclonedx -o /tmp/yangyang-pqc.cdx.json
+node "$CLI" "${common[@]}" -f sarif -o /tmp/yangyang-pqc.sarif
 
 echo "Wrote /tmp/yangyang-pqc-*"

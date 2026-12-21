@@ -1,0 +1,482 @@
+id: yyng-pqc-compliance
+rules:
+  - id: jwt-hs256
+    category: jwt
+    patterns:
+      - "\\bHS256\\b"
+      - 'alg:\\s*"HS256"'
+      - "alg:\\s*'HS256'"
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [HS384]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.jwt.hs384_only]
+  - id: jwt-hs512
+    category: jwt
+    patterns:
+      - "\\bHS512\\b"
+      - 'alg:\\s*"HS512"'
+      - "alg:\\s*'HS512'"
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [HS384]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.jwt.hs384_only]
+  - id: jwt-alg-none
+    category: jwt
+    patterns:
+      - 'alg:\\s*"none"'
+      - "alg:\\s*'none'"
+      - '"alg"\\s*:\\s*"none"'
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [HS384, reject unsigned tokens]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.jwt.alg_none_forbidden]
+  - id: jwt-classical-asymmetric
+    category: jwt
+    patterns:
+      - "\\b(RS256|RS384|RS512|PS256|PS384|PS512|ES256|ES384|ES512|ES256K)\\b"
+      - 'alg:\\s*"(RS|PS|ES)(256|384|512|256K)"'
+      - "alg:\\s*'(RS|PS|ES)(256|384|512|256K)'"
+      - '\\bES256K\\b'
+      - "\\b(EdDSA|Ed25519|Ed448)\\b"
+      - 'alg:\\s*"(EdDSA|Ed25519|Ed448)"'
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-65]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.jwt.asymmetric_classical]
+  - id: jwt-jwe-key-management
+    category: jwt
+    patterns:
+      - "\\bRSA1_5\\b"
+      - "RSA-OAEP"
+      - "RSA-OAEP-256"
+      - "RSA-OAEP-384"
+      - "RSA-OAEP-512"
+      - "ECDH-ES"
+      - "ECDH-ES\\+A128KW"
+      - "ECDH-ES\\+A192KW"
+      - "ECDH-ES\\+A256KW"
+      - "A128KW"
+      - "A192KW"
+      - "A256KW"
+      - "PBES2-HS256"
+      - "PBES2-HS384"
+      - "dir"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-KEM-768, AES-256-GCM, HS384 for JWE where applicable]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.jwt.jwe_classical_kem]
+  - id: hmac-sha256-internal
+    category: mac
+    patterns:
+      - "createHmac\\(\\s*['\"]sha256"
+      - "SHA-256"
+    post_quantum: grover_weakened
+    nist_status: allowed
+    recommend: [HMAC-SHA-384]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.mac.hmac_sha384]
+    allowlist_tags: [rfc6238_totp, third_party_webhook]
+  - id: hash-sha256-internal
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]sha256"
+      - "subtle\\.digest\\(\\s*['\"]SHA-256"
+      - "@noble/hashes/sha256"
+    post_quantum: grover_weakened
+    nist_status: allowed
+    recommend: [SHA-384]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.hash.sha384]
+    allowlist_tags: [rfc7636_pkce, content_hash_only]
+  - id: pbkdf2-sha256
+    category: kdf
+    patterns:
+      - "pbkdf2.*sha-?256"
+      - "PBKDF2.*SHA-256"
+    post_quantum: grover_weakened
+    nist_status: allowed
+    recommend: [PBKDF2-SHA-384]
+    priority: P2
+    severity: high
+  - id: aes-128-192-weak
+    category: symmetric
+    patterns:
+      - "AES-128"
+      - "aes-128"
+      - "AES-192"
+      - "aes-192"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [AES-256-GCM]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.symmetric.aes_min_256]
+  - id: aes-256-non-aead
+    category: symmetric
+    patterns:
+      - "AES-256-CBC"
+      - "aes-256-cbc"
+      - "AES-256-ECB"
+      - "aes-256-ecb"
+      - "AES/CBC/PKCS5Padding"
+      - "AES/ECB/"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [AES-256-GCM]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.symmetric.aes_gcm_required]
+  - id: aes-256-gcm-ok
+    category: symmetric
+    patterns:
+      - "AES-256-GCM"
+      - "aes-256-gcm"
+      - "A256GCM"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: chacha20-symmetric
+    category: symmetric
+    patterns:
+      - "ChaCha20"
+      - "chacha20"
+      - "ChaCha20-Poly1305"
+      - "chacha20-poly1305"
+      - "ChaCha20-256"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [ChaCha20-Poly1305]
+    priority: P3
+    severity: info
+  - id: des-3des-weak
+    category: symmetric
+    patterns:
+      - "3DES"
+      - "TripleDES"
+      - "triple-des"
+      - "DES-EDE3"
+      - "des-ede3"
+      - "DES-CBC"
+      - "\\bDES\\b"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [AES-256-GCM]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.symmetric.des_disallowed]
+  - id: camellia-symmetric
+    category: symmetric
+    patterns:
+      - "Camellia-256"
+      - "Camellia-128"
+      - "Camellia-192"
+      - "camellia"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [AES-256-GCM]
+    priority: P2
+    severity: medium
+  - id: hash-sha384-ok
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]sha384"
+      - "subtle\\.digest\\(\\s*['\"]SHA-384"
+      - "@noble/hashes/sha384"
+      - "\\bSHA-384\\b"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: hash-sha512-internal
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]sha512"
+      - "subtle\\.digest\\(\\s*['\"]SHA-512"
+      - "@noble/hashes/sha512"
+      - "\\bSHA-512\\b"
+    post_quantum: grover_weakened
+    nist_status: allowed
+    recommend: [SHA-384]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.hash.sha384_preferred]
+  - id: md5-sha1
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]md5"
+      - "createHash\\(\\s*['\"]sha1"
+      - "\\bMD5\\b"
+      - "\\bSHA-1\\b"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [SHA-384]
+    priority: P1
+    severity: critical
+  - id: tls-deprecated-protocol
+    category: tls
+    patterns:
+      - "SSLv3"
+      - "TLSv1\\.0"
+      - "TLSv1\\.1"
+      - "TLS 1\\.0"
+      - "TLS 1\\.1"
+      - "VersionTLS10"
+      - "VersionTLS11"
+      - 'min_tls_version\\s*=\\s*"1\\.0"'
+      - 'min_tls_version\\s*=\\s*"1\\.1"'
+      - "ssl_protocols[^\\n]*TLSv1\\.0"
+      - "ssl_protocols[^\\n]*TLSv1\\.1"
+      - "SECLEVEL=0"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [TLS 1.3 minimum, disable SSLv3/TLS1.0/TLS1.1]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.tls.protocol_deprecated]
+  - id: tls-classical-kex-cipher
+    category: tls
+    patterns:
+      - "ECDHE-RSA-"
+      - "ECDHE-ECDSA-"
+      - "DHE-RSA-"
+      - "DHE-DSS-"
+      - "AES128-GCM-SHA256"
+      - "AES128-SHA"
+      - "AES256-SHA"
+      - "RC4-"
+      - "NULL-MD5"
+      - "NULL-SHA"
+      - "EXPORT"
+      - "CipherSuite"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [TLS 1.3, X25519MLKEM768 hybrid where available]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.tls.classical_kex_cipher]
+  - id: tls-min-version-tls12-cap
+    category: tls
+    patterns:
+      - "min_version\\s*=\\s*VersionTLS12"
+      - 'min_tls_version\\s*=\\s*"1\\.2"'
+      - "ssl_protocols\\s+TLSv1\\.2\\s*;"
+      - 'minimum_version\\s*=\\s*"TLSv1\\.2"'
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [Prefer TLS 1.3, roadmap PQ/hybrid KEX]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.tls.tls13_preferred]
+  - id: tls-pq-hybrid-signals-ok
+    category: tls
+    patterns:
+      - "X25519MLKEM768"
+      - "MLKEM768"
+      - "pq-key-exchange"
+      - "post-quantum"
+      - "tls_pqc"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: tls-x509-classical-key
+    category: tls
+    patterns:
+      - "-----BEGIN CERTIFICATE-----"
+      - "-----BEGIN TRUSTED CERTIFICATE-----"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [P-384 or ML-DSA certs, X25519MLKEM768 for KEX]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.tls.classical_cert_review]
+  - id: asymmetric-pkcs8-pem
+    category: asymmetric_sig
+    patterns:
+      - "-----BEGIN PUBLIC KEY-----"
+      - "-----BEGIN PRIVATE KEY-----"
+      - "-----BEGIN ENCRYPTED PRIVATE KEY-----"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-65, ML-KEM-768, parse key and replace classical material]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.asymmetric.pkcs8_pem_review]
+  - id: asymmetric-openssh-pub
+    category: asymmetric_sig
+    patterns:
+      - "-----BEGIN OPENSSH PUBLIC KEY-----"
+      - "ssh-rsa "
+      - "ssh-dss "
+      - "ssh-ed25519 "
+      - "ecdsa-sha2-nistp256"
+      - "ecdsa-sha2-nistp384"
+      - "ecdsa-sha2-nistp521"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-65, rotate SSH host/user keys on PQ roadmap]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.asymmetric.openssh_pub_review]
+  - id: rsa-classical
+    category: asymmetric_sig
+    patterns:
+      - "\\bRSA-OAEP\\b"
+      - "\\bRSASSA\\b"
+      - "\\bRSASSA-PSS\\b"
+      - "\\bRSA_PKCS1\\b"
+      - "\\bRSA-1024\\b"
+      - "\\bRSA-2048\\b"
+      - "\\bRSA-3072\\b"
+      - "\\bRSA-4096\\b"
+      - "\\bPKCS1v1\\.5\\b"
+      - "rsaEncryption"
+      - "BEGIN RSA PRIVATE KEY"
+      - "BEGIN RSA PUBLIC KEY"
+      - "-----BEGIN RSA PUBLIC KEY-----"
+      - "-----BEGIN RSA PRIVATE KEY-----"
+      - "generateKeyPair\\s*\\(\\s*['\"]rsa"
+      - "createSign\\s*\\(\\s*['\"]RSA"
+      - "createVerify\\s*\\(\\s*['\"]RSA"
+      - "subtle\\.importKey\\s*\\(\\s*['\"]rsa"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65, ML-KEM-768]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.asymmetric.rsa_disallowed]
+  - id: ecdsa-ecdh-kex
+    category: asymmetric_kem
+    patterns:
+      - "\\bECDSA\\b"
+      - "\\bECDH\\b"
+      - "\\bECDHE\\b"
+      - "\\bECIES\\b"
+      - "P-256"
+      - "P-384"
+      - "P-521"
+      - "secp256r1"
+      - "secp384r1"
+      - "secp521r1"
+      - "prime256v1"
+      - "secp256k1"
+      - "brainpoolP"
+      - "BEGIN EC PRIVATE KEY"
+      - "-----BEGIN EC PUBLIC KEY-----"
+      - "-----BEGIN EC PRIVATE KEY-----"
+      - "BEGIN OPENSSH PRIVATE KEY"
+      - "-----BEGIN OPENSSH PRIVATE KEY-----"
+      - "subtle\\.importKey\\s*\\(\\s*['\"]ec"
+      - "generateKeyPair\\s*\\(\\s*['\"]ec"
+      - "createECDH\\s*\\("
+      - "getCurves\\s*\\("
+      - "createSign\\s*\\(\\s*['\"]EC"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-KEM-768, X25519MLKEM768]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.asymmetric.ec_disallowed]
+  - id: x25519-x448-classical-kex
+    category: asymmetric_kem
+    patterns:
+      - "\\bX25519\\b"
+      - "\\bX448\\b"
+      - "\\bcurve25519\\b"
+      - "\\bed25519\\b"
+      - "generateKeyPair\\s*\\(\\s*['\"]x25519"
+      - "generateKeyPair\\s*\\(\\s*['\"]ed25519"
+      - "generateKeyPair\\s*\\(\\s*['\"]ed448"
+      - 'crv\\s*:\\s*"(X25519|Ed25519|Ed448)"'
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [X25519MLKEM768, ML-KEM-768]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.asymmetric.hybrid_kex_required]
+  - id: dh-dsa-classical
+    category: asymmetric_kem
+    patterns:
+      - "\\bDHE\\b"
+      - "\\bDH\\b"
+      - "DiffieHellman"
+      - "Diffie-Hellman"
+      - "Diffie–Hellman"
+      - "createDiffieHellman\\s*\\("
+      - "getDiffieHellman\\s*\\("
+      - "modp-group"
+      - "ffdhe"
+      - "\\bDSA\\b"
+      - "\\bDSS\\b"
+      - "createSign\\s*\\(\\s*['\"]dsa"
+      - "BEGIN DSA PRIVATE KEY"
+      - "-----BEGIN DSA PUBLIC KEY-----"
+      - "-----BEGIN DSA PRIVATE KEY-----"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-KEM-768, ML-DSA-65]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.asymmetric.dh_dsa_disallowed]
+  - id: hs384-ok
+    category: jwt
+    patterns:
+      - "\\bHS384\\b"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: ml-dsa-ok
+    category: asymmetric_sig
+    patterns:
+      - "ML-DSA"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: ml-kem-768-ok
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM-768"
+      - "mlkem768"
+      - "Kyber768"
+      - "X25519MLKEM768"
+      - "X25519-MLKEM-768"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: ml-kem-non-default-param
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM-512"
+      - "ML-KEM-1024"
+      - "mlkem512"
+      - "mlkem1024"
+      - "Kyber512"
+      - "Kyber1024"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [ML-KEM-768]
+    priority: P2
+    severity: low
+    policy_violations: [yyng.kem.mlkem768_default]

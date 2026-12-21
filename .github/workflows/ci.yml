@@ -13,13 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install ripgrep
-        run: sudo apt-get update && sudo apt-get install -y ripgrep
       - run: npm ci
       - run: npm run build
       - run: npm test
       - name: Scan fixture
-        run: node dist/cli.js scan fixtures/sample-repo -o /tmp/cbom.json --sarif /tmp/out.sarif
+        run: |
+          node dist/cli.js scan --path fixtures/sample-repo -f json -o /tmp/cbom.json
+          node dist/cli.js scan --path fixtures/sample-repo -f sarif -o /tmp/out.sarif
       - name: Verify baseline roundtrip
         run: |
           node dist/cli.js baseline create fixtures/sample-repo -o /tmp/base.json

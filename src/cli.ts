@@ -3,37 +3,26 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runScan } from "./scan/index.js";
 import { writeBaseline, readBaseline, verifyAgainstBaseline } from "./baseline.js";
-import { renderMarkdown } from "./report/markdown.js";
-import { renderCycloneDx } from "./report/cyclonedx.js";
-import { renderSarif } from "./report/sarif.js";
 import { diffScanResults } from "./diff.js";
-import { currentVersion, runUpdateCheck, runUpdate } from "./cli/update.js";
+import { currentVersion, runUpdate } from "./cli/update.js";
+import { createScanReporter, formatScanSummary, printScanBanner } from "./cli/scan-ui.js";
+import { getDefaultPolicyPack } from "./cli/policy-config.js";
+import {
+  policyUsage,
+  runPolicyList,
+  runPolicySetDefault,
+  runPolicySetPolicyInteractive,
+  runPolicyShow,
+} from "./cli/policy-cmd.js";
+import { scanUsage } from "./cli/scan-cmd.js";
+import { printCliBanner } from "./cli/banner.js";
+import { rootUsage } from "./cli/root-usage.js";
+import {
+  assertOutputExtension,
+  parseScanFormat,
+  renderScanOutput,
+} from "./cli/scan-output.js";
 import type { ScanResult } from "./types.js";
-
-function usage(): void {
-  console.log(`yang-pqc-scan — PQC / CBOM scanner (@yangyangxresearch/yang-pqc-scan)
-
-Usage:
-  yang-pqc-scan scan <root> [options]
-  yang-pqc-scan baseline create <root> -o <file>
-  yang-pqc-scan verify <root> --baseline <file>
-  yang-pqc-scan diff <old.json> <new.json>
-  yang-pqc-scan update-check [--tag latest] [--json]
-  yang-pqc-scan update [--tag latest] [--yes]
-  yang-pqc-scan version
-
-Scan options:
-  --policy <pack>     Policy pack id (default: default)
-  -o, --output <file> CBOM JSON output (default: stdout)
-  --report <file>     Markdown report
-  --cyclonedx <file>  CycloneDX 1.6 JSON
-  --sarif <file>      SARIF 2.1
-  --skip-deps         Skip dependency layer
-  --deps-only         Only dependency layer
-  --cert-dir <path>   Scan PEM certs (PQC review)
-  --exclude <glob>    Extra ripgrep exclude (repeatable)
-`);
-}
 
 function parseArgs(argv: string[]): {
   cmd: string;
@@ -46,6 +35,10 @@ function parseArgs(argv: string[]): {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     if (a === "--") continue;
+    if (a === "-h" || a === "--help" || a === "-?") {
+      flags.set("help", true);
+      continue;
+    }
     if (a.startsWith("--")) {
       const key = a.slice(2);
       const next = argv[i + 1];
@@ -61,6 +54,14 @@ function parseArgs(argv: string[]): {
       if (key === "o" && next) {
         flags.set("output", next);
         i++;
+      } else if (key === "p" && next) {
+        flags.set("path", next);
+        i++;
+      } else if (key === "f" && next) {
+        flags.set("format", next);
+        i++;
+      } else if (key === "h") {
+        flags.set("help", true);
       }
     } else if (!cmd) {
       cmd = a;
@@ -76,23 +77,76 @@ function flagStr(flags: Map<string, string | boolean>, name: string): string | u
   return typeof v === "string" ? v : undefined;
 }
 
+function wantsHelp(argv: string[]): boolean {
+  return argv.includes("-h") || argv.includes("--help");
+}
+
+function resolvePolicyPack(flags: Map<string, string | boolean>): string {
+  return flagStr(flags, "policy") ?? getDefaultPolicyPack();
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
-  if (argv.length === 0 || argv.includes("-h") || argv.includes("--help")) {
-    usage();
+  if (argv.length === 0) {
+    rootUsage();
     return;
   }
 
   const { cmd, positional, flags } = parseArgs(argv);
 
+  if (wantsHelp(argv) || flags.get("help") === true) {
+    if (cmd === "policy") {
+      policyUsage();
+      return;
+    }
+    if (cmd === "scan") {
+      scanUsage();
+      return;
+    }
+    rootUsage();
+    return;
+  }
+
   if (cmd === "version" || flags.get("version") === true) {
+    printCliBanner("root");
     console.log(currentVersion());
     return;
   }
 
-  if (cmd === "update-check") {
-    const code = await runUpdateCheck(flagStr(flags, "tag") ?? "latest", flags.get("json") === true);
-    process.exitCode = code;
+  if (cmd === "policy") {
+    if (positional.length > 0) {
+      policyUsage();
+      process.exitCode = 1;
+      return;
+    }
+    const json = flags.get("json") === true;
+    const list = flags.get("list") === true;
+    const show = flagStr(flags, "show");
+    const wantsSetPolicy = flags.has("set-policy");
+    const setPolicy = flagStr(flags, "set-policy");
+    const actions = [list, !!show, wantsSetPolicy].filter(Boolean).length;
+    if (actions > 1) {
+      policyUsage();
+      process.exitCode = 1;
+      return;
+    }
+    if (wantsSetPolicy) {
+      if (setPolicy) {
+        runPolicySetDefault(setPolicy, json);
+      } else {
+        await runPolicySetPolicyInteractive(json);
+      }
+      return;
+    }
+    if (list) {
+      runPolicyList(json);
+      return;
+    }
+    if (show) {
+      runPolicyShow(show, json);
+      return;
+    }
+    policyUsage();
     return;
   }
 
@@ -107,6 +161,7 @@ async function main(): Promise<void> {
     const oldR = JSON.parse(readFileSync(resolve(oldP), "utf8")) as ScanResult;
     const newR = JSON.parse(readFileSync(resolve(newP), "utf8")) as ScanResult;
     const d = diffScanResults(oldR, newR);
+    printCliBanner("root", "stderr");
     console.log(JSON.stringify(d, null, 2));
     return;
   }
@@ -118,12 +173,12 @@ async function main(): Promise<void> {
     if (sub !== "create" || !root || !out) {
       throw new Error("Usage: baseline create <root> -o <file>");
     }
-    const result = runScan({
+    const result = await runScan({
       root,
-      policyPack: flagStr(flags, "policy") ?? "default",
-      skipDeps: false,
+      policyPack: resolvePolicyPack(flags),
     });
     writeBaseline(resolve(out), result.findings);
+    printCliBanner("root");
     console.log(`Wrote ${result.findings.length} findings to ${out}`);
     return;
   }
@@ -132,12 +187,12 @@ async function main(): Promise<void> {
     const root = positional[0];
     const baseline = flagStr(flags, "baseline");
     if (!root || !baseline) throw new Error("Usage: verify <root> --baseline <file>");
-    const result = runScan({
+    const result = await runScan({
       root,
-      policyPack: flagStr(flags, "policy") ?? "default",
-      skipDeps: flags.get("skip-deps") === true,
+      policyPack: resolvePolicyPack(flags),
     });
     const added = verifyAgainstBaseline(result.findings, readBaseline(resolve(baseline)));
+    printCliBanner("root");
     if (added.length > 0) {
       console.error(`New PQC findings (${added.length}):`);
       for (const f of added) {
@@ -152,35 +207,64 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "scan") {
-    const root = positional[0] ?? ".";
-    const excludes: string[] = [];
-    for (const [k, v] of flags) {
-      if (k === "exclude" && typeof v === "string") excludes.push(v);
+    if (positional.length > 0) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
     }
-    const result = runScan({
+    const scanPath = flagStr(flags, "path");
+    if (!scanPath) {
+      scanUsage();
+      return;
+    }
+    const root = resolve(scanPath);
+    const policy = resolvePolicyPack(flags);
+    const formatRaw = flagStr(flags, "format") ?? flagStr(flags, "f");
+    const format = formatRaw ? parseScanFormat(formatRaw) : undefined;
+    if (formatRaw && !format) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
+    }
+    const out = flagStr(flags, "output") ?? flagStr(flags, "o");
+    if (out && !format) {
+      scanUsage();
+      process.exitCode = 1;
+      return;
+    }
+
+    printScanBanner({
+      version: currentVersion(),
       root,
-      policyPack: flagStr(flags, "policy") ?? "default",
-      skipDeps: flags.get("skip-deps") === true,
-      depsOnly: flags.get("deps-only") === true,
-      certDir: flagStr(flags, "cert-dir"),
-      excludeGlobs: excludes,
+      policy,
     });
 
-    const json = `${JSON.stringify(result, null, 2)}\n`;
-    const out = flagStr(flags, "output") ?? flagStr(flags, "o");
-    if (out) writeFileSync(resolve(out), json);
-    else process.stdout.write(json);
+    const result = await runScan({
+      root,
+      policyPack: policy,
+      reporter: createScanReporter(),
+    });
 
-    const report = flagStr(flags, "report");
-    if (report) writeFileSync(resolve(report), renderMarkdown(result));
-    const cdx = flagStr(flags, "cyclonedx");
-    if (cdx) writeFileSync(resolve(cdx), `${JSON.stringify(renderCycloneDx(result), null, 2)}\n`);
-    const sarif = flagStr(flags, "sarif");
-    if (sarif) writeFileSync(resolve(sarif), `${JSON.stringify(renderSarif(result), null, 2)}\n`);
+    console.error("");
+    try {
+      if (out && format) {
+        assertOutputExtension(out, format);
+        const body = renderScanOutput(result, format);
+        writeFileSync(resolve(out), body);
+        console.log(`Wrote ${out}`);
+      } else if (format) {
+        process.stdout.write(renderScanOutput(result, format));
+      } else {
+        console.log(formatScanSummary(result));
+      }
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
+    }
     return;
   }
 
-  usage();
+  rootUsage();
   process.exitCode = 1;
 }
 

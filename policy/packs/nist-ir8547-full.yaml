@@ -1,0 +1,89 @@
+id: nist-ir8547-full
+rules:
+  - id: nist8547-rsa-pk
+    category: asymmetric_sig
+    patterns:
+      - "\\bRSA\\b"
+      - "rsaEncryption"
+      - "RSA_PKCS1"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65, ML-KEM-768]
+    priority: P1
+    severity: high
+    policy_violations: [nist8547.pk.rsa_deprecated]
+  - id: nist8547-ec-pk
+    category: asymmetric_sig
+    patterns:
+      - "ECDSA"
+      - "ECDH"
+      - "prime256v1"
+      - "secp384r1"
+      - "P-256"
+      - "P-384"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65, ML-KEM-768, X25519MLKEM768]
+    priority: P1
+    severity: high
+    policy_violations: [nist8547.pk.ec_deprecated]
+  - id: nist8547-sha1
+    category: hash
+    patterns:
+      - "sha-?1\\b"
+      - "SHA-1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [SHA-384]
+    priority: P1
+    severity: critical
+    policy_violations: [nist8547.hash.sha1_disallowed]
+  - id: nist8547-tls-deprecated
+    category: tls
+    patterns:
+      - "SSLv3"
+      - "TLSv1\\.0"
+      - "TLSv1\\.1"
+      - "TLS 1\\.0"
+      - "TLS 1\\.1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [TLS 1.3]
+    priority: P1
+    severity: critical
+    policy_violations: [nist8547.tls.protocol_disallowed]
+  - id: nist8547-tls12-roadmap
+    category: tls
+    patterns:
+      - 'min_tls_version\\s*=\\s*"1\\.2"'
+      - "min_version\\s*=\\s*VersionTLS12"
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [TLS 1.3 by 2030, PQ/hybrid KEX]
+    priority: P2
+    severity: medium
+    policy_violations: [nist8547.tls.tls13_migration]
+  - id: nist8547-classical-kex
+    category: tls
+    patterns:
+      - "ECDHE-RSA-"
+      - "ECDHE-ECDSA-"
+      - "DHE-RSA-"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-KEM-768, X25519MLKEM768]
+    priority: P1
+    severity: high
+    policy_violations: [nist8547.kex.classical_deprecated]
+  - id: nist8547-pq-ok
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM"
+      - "ML-DSA"
+      - "SLH-DSA"
+      - "X25519MLKEM768"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
