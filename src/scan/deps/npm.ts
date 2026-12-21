@@ -1,5 +1,6 @@
-import { readFileSync, existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import type { ScanFileStore } from "../file-store.js";
 
 export interface NpmDep {
   name: string;
@@ -16,11 +17,40 @@ export function hasNpmLock(projectDir: string): boolean {
   );
 }
 
-export function collectNpmDeps(projectDir: string): NpmDep[] {
+/** True if a lockfile exists in `projectDir` or any parent up to `scanRoot`. */
+export function hasNpmLockInWorkspace(projectDir: string, scanRoot: string): boolean {
+  const stop = resolve(scanRoot);
+  let dir = resolve(projectDir);
+  for (;;) {
+    if (hasNpmLock(dir)) return true;
+    if (dir === stop) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+    if (dir.length < stop.length || !dir.startsWith(stop)) break;
+  }
+  return false;
+}
+
+function readManifestText(absPath: string, store?: ScanFileStore): string | null {
+  if (store) {
+    const read = store.getText(absPath);
+    return read.ok ? read.text : null;
+  }
+  try {
+    return readFileSync(absPath, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function collectNpmDeps(projectDir: string, store?: ScanFileStore): NpmDep[] {
   const pkgPath = join(projectDir, "package.json");
   if (!existsSync(pkgPath)) return [];
   const manifest_path = "package.json";
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as {
+  const pkgText = readManifestText(pkgPath, store);
+  if (pkgText == null) return [];
+  const pkg = JSON.parse(pkgText) as {
     dependencies?: Record<string, string>;
     devDependencies?: Record<string, string>;
   };
@@ -31,7 +61,7 @@ export function collectNpmDeps(projectDir: string): NpmDep[] {
 
   const lockPath = join(projectDir, "package-lock.json");
   if (existsSync(lockPath)) {
-    return parsePackageLock(lockPath, direct, manifest_path);
+    return parsePackageLock(lockPath, direct, manifest_path, store);
   }
 
   const deps: NpmDep[] = [];
@@ -42,8 +72,15 @@ export function collectNpmDeps(projectDir: string): NpmDep[] {
   return deps;
 }
 
-function parsePackageLock(lockPath: string, direct: Set<string>, manifest_path: string): NpmDep[] {
-  const lock = JSON.parse(readFileSync(lockPath, "utf8")) as {
+function parsePackageLock(
+  lockPath: string,
+  direct: Set<string>,
+  manifest_path: string,
+  store?: ScanFileStore,
+): NpmDep[] {
+  const lockText = readManifestText(lockPath, store);
+  if (!lockText) return [];
+  const lock = JSON.parse(lockText) as {
     packages?: Record<string, { version?: string }>;
   };
   const deps: NpmDep[] = [];

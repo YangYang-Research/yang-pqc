@@ -41,6 +41,62 @@ packages:
     known_algorithms: [ML-KEM, ML-DSA]
     recommended_upgrade: []
     priority: P3
+  - ecosystem: cargo
+    name: jsonwebtoken
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer ML-DSA / HS384 where the stack allows]
+    priority: P2
+  - ecosystem: cargo
+    name: openssl
+    pqc_posture: unknown
+    crypto_role: tls
+    known_algorithms: [RSA, ECDSA]
+    recommended_upgrade: [Track OpenSSL / rustls PQC hybrid KEX]
+    priority: P2
+  - ecosystem: cargo
+    name: ring
+    pqc_posture: classical_only
+    crypto_role: tls
+    known_algorithms: [ECDSA, RSA, AES]
+    recommended_upgrade: [Plan hybrid KEM for TLS termination]
+    priority: P2
+  - ecosystem: pypi
+    name: PyJWT
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: pypi
+    name: cryptography
+    pqc_posture: unknown
+    crypto_role: tls
+    known_algorithms: [RSA, ECDSA]
+    recommended_upgrade: [Track pyca PQC support]
+    priority: P2
+  - ecosystem: maven
+    name: io.jsonwebtoken:jjwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: gem
+    name: jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: composer
+    name: firebase/php-jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
 name_patterns:
   - pattern: '*jwt*'
     crypto_role: jwt

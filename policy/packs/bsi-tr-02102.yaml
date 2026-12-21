@@ -14,11 +14,11 @@ rules:
     policy_violations: [bsi02102.pk.rsa_hybrid_required]
   - id: bsi-classical-ec-only
     category: asymmetric_kem
+    allowlist_tags: [hybrid_pq_present, hybrid_envelope_field]
     patterns:
       - "ECDH-ES"
-      - "ECDH"
-      - "X25519"
-      - "P-256"
+      - "\\bP-256\\b"
+      - "prime256v1"
     post_quantum: shor_broken
     nist_status: transition
     recommend: [Hybrid ML-KEM with classical KEX]
@@ -42,6 +42,7 @@ rules:
     patterns:
       - "createHash\\(\\s*['\"]sha256"
       - "\\bSHA-256\\b"
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention]
     post_quantum: classical_weak
     nist_status: transition
     recommend: [SHA-384 for long-term integrity]
@@ -64,10 +65,11 @@ rules:
   - id: bsi-sn-dl-sensitive
     category: config
     patterns:
-      - "long.?term"
-      - "retention.?years"
-      - "archive"
-      - "cold.?storage"
+      - "long[- ]term"
+      - "retention.{0,24}years"
+      - "(data|record|backup).{0,24}archiv"
+      - "archiv(e|al).{0,24}(retention|storage|policy|period)"
+      - "cold[- ]storage"
     post_quantum: shor_broken
     nist_status: transition
     recommend: [PQ/hybrid for SN/DL data; migrate by 2030]

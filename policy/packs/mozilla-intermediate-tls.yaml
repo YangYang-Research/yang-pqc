@@ -16,7 +16,9 @@ rules:
     category: tls
     patterns:
       - "RC4-"
-      - "EXPORT"
+      - "EXPORT_RSA"
+      - "EXPORT_DHE"
+      - "TLS_.*EXPORT"
       - "DES-CBC3-SHA"
     post_quantum: classical_weak
     nist_status: disallowed

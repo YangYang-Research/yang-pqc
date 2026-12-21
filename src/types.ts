@@ -76,12 +76,18 @@ export type InventoryBaseline = Record<string, Record<string, number>>;
 
 export interface ScanReporter {
   phase(name: string, detail?: string): void;
-  phaseDone(name: string, findingCount: number): void;
+  phaseDone(name: string, findingCount: number, detail?: string): void;
+  phaseFail(name: string, message?: string): void;
+  /** Live status line (TTY): current file or folder under the active step */
+  progress(relativePath: string): void;
+  clearProgress(): void;
   note(message: string): void;
 }
 
 export interface ScanOptions {
   root: string;
   policyPack: string;
+  /** Directory walk + ripgrep depth; default 10, CLI max 20 */
+  maxDepth?: number;
   reporter?: ScanReporter;
 }

@@ -32,6 +32,7 @@ rules:
       - "sha-?1\\b"
       - "SHA-1"
       - "createHash\\(\\s*['\"]sha1"
+    allowlist_tags: [documentation_mention]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]

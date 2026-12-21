@@ -68,7 +68,8 @@ rules:
       - "A256KW"
       - "PBES2-HS256"
       - "PBES2-HS384"
-      - "dir"
+      - "\"alg\"\\s*:\\s*\"dir\""
+      - "\\benc\\s*:\\s*\"dir\""
     post_quantum: shor_broken
     nist_status: transition
     recommend: [ML-KEM-768, AES-256-GCM, HS384 for JWE where applicable]
@@ -79,7 +80,7 @@ rules:
     category: mac
     patterns:
       - "createHmac\\(\\s*['\"]sha256"
-      - "SHA-256"
+      - "createHmac\\(\\s*['\"]SHA-256"
     post_quantum: grover_weakened
     nist_status: allowed
     recommend: [HMAC-SHA-384]
@@ -99,7 +100,7 @@ rules:
     priority: P2
     severity: medium
     policy_violations: [yyng.hash.sha384]
-    allowlist_tags: [rfc7636_pkce, content_hash_only]
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention]
   - id: pbkdf2-sha256
     category: kdf
     patterns:
@@ -222,6 +223,7 @@ rules:
       - "createHash\\(\\s*['\"]sha1"
       - "\\bMD5\\b"
       - "\\bSHA-1\\b"
+    allowlist_tags: [documentation_mention]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]
@@ -261,8 +263,12 @@ rules:
       - "RC4-"
       - "NULL-MD5"
       - "NULL-SHA"
-      - "EXPORT"
-      - "CipherSuite"
+      - "EXPORT_RSA"
+      - "EXPORT_DHE"
+      - "TLS_.*EXPORT"
+      - "CipherSuite\\s*="
+      - "ssl_ciphers"
+      - "ssl_cipher_suites"
     post_quantum: shor_broken
     nist_status: transition
     recommend: [TLS 1.3, X25519MLKEM768 hybrid where available]
@@ -395,6 +401,7 @@ rules:
     policy_violations: [yyng.asymmetric.ec_disallowed]
   - id: x25519-x448-classical-kex
     category: asymmetric_kem
+    allowlist_tags: [hybrid_pq_present, hybrid_envelope_field]
     patterns:
       - "\\bX25519\\b"
       - "\\bX448\\b"
@@ -412,6 +419,7 @@ rules:
     policy_violations: [yyng.asymmetric.hybrid_kex_required]
   - id: dh-dsa-classical
     category: asymmetric_kem
+    allowlist_tags: [ml_dsa_product]
     patterns:
       - "\\bDHE\\b"
       - "\\bDH\\b"

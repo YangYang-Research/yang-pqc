@@ -74,7 +74,8 @@ npx @yangyangxresearch/yang-pqc update --yes
 
 | Flag | Description |
 |------|-------------|
-| `--path` / `-p` | Repository path to scan (required) |
+| `--path` / `-p` | Path to scan (required) |
+| `--max-depth` | Directory search depth for ripgrep + config/key walks (default **10**, max **20**) |
 | `-f` / `--format` | `json`, `md`, `cyclonedx`, `sarif` (stdout if no `-o`) |
 | `-o` / `--output` | Output filename (**requires `-f`**); extension must match format |
 | `--policy` | Pack id (`yyng-default` = full merge of every pack under `policy/packs/`) |
@@ -105,7 +106,11 @@ YAML under [`policy/`](policy/): edit packs and `dependency-catalog.yaml` — do
 npx @yangyangxresearch/yang-pqc scan --path . --policy cnsa-2.0
 ```
 
-**TLS** (`category: tls` in `yyng-pqc-compliance`): deprecated protocols (SSLv3/TLS1.0–1.1), classical cipher/KEX strings, TLS 1.2-only caps, PQ/hybrid OK markers (`X25519MLKEM768`), PEM/X.509 classical cert hints. Config walk picks up `wrangler.toml` (`min_tls_version`), nginx, `openssl.cnf`, Caddy/Traefik/HAProxy, and `*ingress*` / gateway YAML.
+**TLS** (`category: tls` in `yyng-pqc-compliance`): deprecated protocols (SSLv3/TLS1.0–1.1), classical cipher/KEX strings, TLS 1.2-only caps, PQ/hybrid OK markers (`X25519MLKEM768`), PEM/X.509 classical cert hints. Config discovery covers YAML/YML, TOML, JSONC, INI/CFG/CONF/CNF, `.env*`, properties, XML, Terraform/HCL, nginx, Dockerfile/Caddyfile, Wrangler (`toml`/`json`/`jsonc`), and config-like JSON (`*config*`, `settings.json`, `appsettings*.json`). Skips lockfiles, `package.json`, `tsconfig*.json`, and `*.i18n.yaml`.
+
+**Dependencies:** Discovery indexes manifests for npm (`package.json`), Go (`go.mod`), Cargo (`Cargo.toml`), PyPI (`requirements.txt`, `pyproject.toml`, `Pipfile`), Maven/Gradle, RubyGems, Composer, NuGet, SwiftPM, and Pub. Findings match `policy/dependency-catalog.yaml` plus name heuristics (`*jwt*`, `*openssl*`).
+
+**AST:** after ripgrep, every inventoried source file with a tree-sitter grammar (TS/JS, Go, Rust, Python, Java, Kotlin, Swift, C/C++, C#, Ruby, PHP, shell, Vue, Svelte) is parsed; policy patterns match on call and string nodes (comments skipped). Vue/Svelte `<script>` blocks are parsed with the JS/TS grammar.
 
 **Public / private key material:** ripgrep hits PKCS#8/SPKI (`BEGIN PUBLIC KEY`), RSA/EC/DSA PEM, OpenSSH `.pub` / `authorized_keys`, plus a tree walk that parses PEM and `ssh-*` lines (`rsa-classical`, `ecdsa-ecdh-kex`, `asymmetric-pkcs8-pem`, `asymmetric-openssh-pub`, `tls-x509-classical-key`).
 
@@ -118,10 +123,10 @@ Scan path is optimized for large monorepos without changing policy semantics:
 | Parallel directory walk | `walkFilesParallel` — subtrees via `Promise.all` (config + key material) |
 | Bounded read / binary skip | First 512-byte probe + 2 MB cap (`readFileTextBounded`); ripgrep `--max-filesize 2M` |
 | Pattern matching | Bundled **ripgrep** with batched `-e` patterns (~96 per process), not one spawn per regex |
-| AST prefilter | TypeScript program only for files whose text matches policy literal needles or JWT algs |
+| AST scope | tree-sitter on source files that already had a ripgrep hit (batched WASM child, live path per batch) |
 | Content hash cache | SHA-384 of file body → reuse parse hits for duplicate vendor trees (per scan) |
 | String interning | Hot paths/rule ids/paths deduped in-process |
-**Not yet** (roadmap): Tree-sitter incremental AST, intraprocedural constant propagation, native Hyperscan/Aho-Corasick in-process (rg already multi-pattern), true mmap (Node uses bounded `read` instead).
+**Not yet** (roadmap): Tree-sitter incremental reparse, intraprocedural constant propagation, native Hyperscan/Aho-Corasick in-process (rg already multi-pattern), true mmap (Node uses bounded `read` instead).
 
 ## Development
 

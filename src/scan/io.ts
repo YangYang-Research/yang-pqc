@@ -28,8 +28,12 @@ export type BoundedRead =
   | { ok: true; text: string; size: number }
   | { ok: false; reason: "size" | "binary" | "io"; size?: number };
 
-/** Bounded read with head probe (avoids loading huge/binary blobs into JS). */
-export function readFileTextBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BYTES): BoundedRead {
+export type BoundedBytes =
+  | { ok: true; buf: Buffer; size: number }
+  | { ok: false; reason: "size" | "binary" | "io"; size?: number };
+
+/** Single disk read. Text and buffer views share this result. */
+export function readFileBytesBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BYTES): BoundedBytes {
   let fd: number;
   try {
     fd = openSync(absPath, "r");
@@ -43,10 +47,10 @@ export function readFileTextBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BY
     const probe = Buffer.alloc(probeLen);
     readSync(fd, probe, 0, probeLen, 0);
     if (isBinaryProbe(probe)) return { ok: false, reason: "binary", size: st.size };
-    if (st.size === probeLen) return { ok: true, text: probe.toString("utf8"), size: st.size };
+    if (st.size === probeLen) return { ok: true, buf: probe, size: st.size };
     const rest = Buffer.alloc(st.size - probeLen);
     readSync(fd, rest, 0, rest.length, probeLen);
-    return { ok: true, text: Buffer.concat([probe, rest]).toString("utf8"), size: st.size };
+    return { ok: true, buf: Buffer.concat([probe, rest]), size: st.size };
   } catch {
     return { ok: false, reason: "io" };
   } finally {
@@ -54,27 +58,14 @@ export function readFileTextBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BY
   }
 }
 
+/** Bounded read with head probe (avoids loading huge/binary blobs into JS). */
+export function readFileTextBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BYTES): BoundedRead {
+  const bytes = readFileBytesBounded(absPath, maxBytes);
+  if (!bytes.ok) return bytes;
+  return { ok: true, text: bytes.buf.toString("utf8"), size: bytes.size };
+}
+
 export function readFileBufferBounded(absPath: string, maxBytes = MAX_TEXT_FILE_BYTES): Buffer | null {
-  let fd: number;
-  try {
-    fd = openSync(absPath, "r");
-  } catch {
-    return null;
-  }
-  try {
-    const st = fstatSync(fd);
-    if (st.size > maxBytes) return null;
-    const probeLen = Math.min(FILE_PROBE_BYTES, st.size);
-    const probe = Buffer.alloc(probeLen);
-    readSync(fd, probe, 0, probeLen, 0);
-    if (isBinaryProbe(probe)) return null;
-    if (st.size === probeLen) return probe;
-    const rest = Buffer.alloc(st.size - probeLen);
-    readSync(fd, rest, 0, rest.length, probeLen);
-    return Buffer.concat([probe, rest]);
-  } catch {
-    return null;
-  } finally {
-    closeSync(fd);
-  }
+  const bytes = readFileBytesBounded(absPath, maxBytes);
+  return bytes.ok ? bytes.buf : null;
 }
