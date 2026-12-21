@@ -1,0 +1,8 @@
+{
+  "name": "sample-pqc-fixture",
+  "private": true,
+  "dependencies": {
+    "jsonwebtoken": "8.5.1",
+    "jose": "5.9.6"
+  }
+}
