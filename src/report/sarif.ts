@@ -54,7 +54,7 @@ export function renderSarif(result: ScanResult): object {
           driver: {
             name: result.tool.name,
             version: result.tool.version,
-            informationUri: "https://www.npmjs.com/package/@yangyangxresearch/yang-pqc-scan",
+            informationUri: "https://github.com/YangYang-Research/yang-pqc",
             rules: [...rules.values()],
           },
         },
