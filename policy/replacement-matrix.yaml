@@ -1,0 +1,16 @@
+# Classical role -> PQC recommendations (display keys only; detail in rule recommend[])
+roles:
+  asymmetric_kem:
+    recommend: [ML-KEM-768, X25519MLKEM768]
+  asymmetric_sig:
+    recommend: [ML-DSA-65, SLH-DSA]
+  symmetric:
+    recommend: [AES-256-GCM, ChaCha20-Poly1305]
+  hash:
+    recommend: [SHA-384, SHA-512]
+  kdf:
+    recommend: [HKDF-SHA-384, PBKDF2-SHA-384]
+  mac:
+    recommend: [HMAC-SHA-384]
+  jwt:
+    recommend: [HS384]

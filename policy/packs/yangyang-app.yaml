@@ -1,0 +1,132 @@
+id: yangyang-app
+rules:
+  - id: jwt-hs256
+    category: jwt
+    patterns:
+      - "\\bHS256\\b"
+      - 'alg:\\s*"HS256"'
+      - "alg:\\s*'HS256'"
+    quantum: classical_weak
+    nist_status: transition
+    recommend: [HS384]
+    priority: P2
+    severity: error
+    policy_violations: [yangyang.jwt.hs384_only]
+  - id: jwt-rs256-es256
+    category: asymmetric_sig
+    patterns:
+      - "\\b(RS256|ES256|ES384|EdDSA)\\b"
+    quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-65]
+    priority: P1
+    severity: warning
+  - id: hmac-sha256-internal
+    category: mac
+    patterns:
+      - "createHmac\\(\\s*['\"]sha256"
+      - "SHA-256"
+    quantum: grover_weakened
+    nist_status: allowed
+    recommend: [HMAC-SHA-384]
+    priority: P2
+    severity: error
+    policy_violations: [yangyang.mac.hmac_sha384]
+    allowlist_tags: [rfc6238_totp, third_party_webhook]
+  - id: hash-sha256-internal
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]sha256"
+      - "subtle\\.digest\\(\\s*['\"]SHA-256"
+      - "@noble/hashes/sha256"
+    quantum: grover_weakened
+    nist_status: allowed
+    recommend: [SHA-384]
+    priority: P2
+    severity: warning
+    policy_violations: [yangyang.hash.sha384]
+    allowlist_tags: [rfc7636_pkce, content_hash_only]
+  - id: pbkdf2-sha256
+    category: kdf
+    patterns:
+      - "pbkdf2.*sha-?256"
+      - "PBKDF2.*SHA-256"
+    quantum: grover_weakened
+    nist_status: allowed
+    recommend: [PBKDF2-SHA-384]
+    priority: P2
+    severity: error
+  - id: aes-128
+    category: symmetric
+    patterns:
+      - "AES-128"
+      - "aes-128"
+    quantum: grover_weakened
+    nist_status: transition
+    recommend: [AES-256-GCM]
+    priority: P2
+    severity: warning
+  - id: md5-sha1
+    category: hash
+    patterns:
+      - "createHash\\(\\s*['\"]md5"
+      - "createHash\\(\\s*['\"]sha1"
+      - "\\bMD5\\b"
+      - "\\bSHA-1\\b"
+    quantum: classical_weak
+    nist_status: disallowed
+    recommend: [SHA-384]
+    priority: P1
+    severity: error
+  - id: rsa-classical
+    category: asymmetric_sig
+    patterns:
+      - "\\bRSA-OAEP\\b"
+      - "\\bRSASSA\\b"
+      - "\\bRSA-2048\\b"
+    quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65, ML-KEM-768]
+    priority: P1
+    severity: error
+  - id: ecdsa-ecdh
+    category: asymmetric_kem
+    patterns:
+      - "\\bECDSA\\b"
+      - "\\bECDH\\b"
+      - "P-256"
+      - "secp256r1"
+      - "prime256v1"
+    quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-KEM-768, X25519MLKEM768]
+    priority: P1
+    severity: error
+  - id: hs384-ok
+    category: jwt
+    patterns:
+      - "\\bHS384\\b"
+    quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: ml-dsa-ok
+    category: asymmetric_sig
+    patterns:
+      - "ML-DSA"
+    quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info
+  - id: ml-kem-ok
+    category: asymmetric_kem
+    patterns:
+      - "ML-KEM"
+      - "X25519MLKEM768"
+    quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info

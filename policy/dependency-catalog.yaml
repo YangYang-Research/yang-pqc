@@ -1,0 +1,52 @@
+packages:
+  - ecosystem: npm
+    name: jsonwebtoken
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [jose with HS384, ML-DSA for asymmetric]
+    priority: P2
+  - ecosystem: npm
+    name: jose
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [HS384, RS256, ES256]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT per YangYang policy]
+    priority: P2
+  - ecosystem: npm
+    name: crypto-js
+    pqc_posture: classical_only
+    crypto_role: symmetric
+    known_algorithms: [AES, SHA256, MD5]
+    recommended_upgrade: [WebCrypto AES-256-GCM, SHA-384]
+    priority: P2
+  - ecosystem: npm
+    name: node-forge
+    pqc_posture: classical_only
+    crypto_role: tls
+    known_algorithms: [RSA, AES, SHA256]
+    recommended_upgrade: [ML-KEM-768, AES-256-GCM]
+    priority: P2
+  - ecosystem: npm
+    name: bcrypt
+    pqc_posture: classical_only
+    crypto_role: kdf
+    known_algorithms: [bcrypt]
+    recommended_upgrade: [PBKDF2-SHA-384]
+    priority: P3
+  - ecosystem: npm
+    name: "@noble/post-quantum"
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA]
+    recommended_upgrade: []
+    priority: P3
+name_patterns:
+  - pattern: '*jwt*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*openssl*'
+    crypto_role: tls
+    pqc_posture: unknown
+    priority: P2

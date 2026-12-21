@@ -1,0 +1,18 @@
+id: nsa-2026-urgent
+rules:
+  - id: nsa-p256-cert
+    category: cert
+    patterns: ['P-256', 'prime256v1', 'secp256r1', 'ECDSA.*256']
+    quantum: shor_broken
+    nist_status: transition
+    recommend: [P-384, ML-DSA-65, X25519MLKEM768]
+    priority: P1
+    severity: error
+  - id: nsa-eddsa
+    category: asymmetric_sig
+    patterns: ['\bEd25519\b', '\bEdDSA\b']
+    quantum: shor_broken
+    nist_status: transition
+    recommend: [ML-DSA-65]
+    priority: P1
+    severity: warning
