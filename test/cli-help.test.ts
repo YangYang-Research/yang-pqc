@@ -106,12 +106,50 @@ test("scan rejects bare positional path", () => {
   assert.match(r.stdout, /--path/);
 });
 
+test("snapshot without -c prints usage like snapshot -h", () => {
+  const bare = spawnSync(process.execPath, [cli, "snapshot"], { encoding: "utf8" });
+  const help = spawnSync(process.execPath, [cli, "snapshot", "-h"], { encoding: "utf8" });
+  assert.equal(bare.status, 0, bare.stderr || bare.stdout);
+  assert.equal(help.status, 0, help.stderr || help.stdout);
+  assert.equal(bare.stdout, help.stdout);
+  assert.match(help.stdout, /Yang-PQC - CBOM \/ PQC Inventory Snapshot/);
+  assert.match(help.stdout, /-c, --create/);
+  assert.match(help.stdout, /-o, --output/);
+  assert.match(help.stdout, /-p, --path/);
+});
+
+test("snapshot -c requires -p and shows figlet banner", () => {
+  const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/sample-repo");
+  const out = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-snapshot-out.json");
+  const r = spawnSync(
+    process.execPath,
+    [cli, "snapshot", "-c", "-p", fixture, "-o", out],
+    { encoding: "utf8" },
+  );
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.match(r.stderr, /Yang Post-Quantum Cryptography Scan/);
+  assert.match(r.stderr, /Working folder/);
+  assert.match(r.stderr, /Path\s+.*fixtures\/sample-repo/);
+  assert.match(r.stdout, /Wrote \d+ findings to/);
+});
+
+test("verify without flags prints usage like verify -h", () => {
+  const bare = spawnSync(process.execPath, [cli, "verify"], { encoding: "utf8" });
+  const help = spawnSync(process.execPath, [cli, "verify", "-h"], { encoding: "utf8" });
+  assert.equal(bare.status, 0, bare.stderr || bare.stdout);
+  assert.equal(help.status, 0, help.stderr || help.stdout);
+  assert.equal(bare.stdout, help.stdout);
+  assert.match(help.stdout, /Yang-PQC - CBOM \/ PQC Inventory Verify/);
+  assert.match(help.stdout, /-p, --path/);
+  assert.match(help.stdout, /-s, --snapshot/);
+});
+
 test("top-level -h lists commands only", () => {
   const out = run(["-h"]);
   assert.match(out, /Commands:/);
   assert.match(out, /scan/);
   assert.match(out, /policy/);
-  assert.match(out, /baseline/);
+  assert.match(out, /snapshot/);
   assert.match(out, /verify/);
   assert.match(out, /\bdiff\b/);
   assert.match(out, /update/);

@@ -12,6 +12,14 @@ export function yangPqcResultDir(cwd = process.cwd()): string {
   return join(cwd, YANG_PQC_RESULT_DIR);
 }
 
+/** Parent dir for `-g/--git` checkouts (`…/yang-pqc-result/git-cache/`). */
+export function yangPqcGitCacheDir(cwd = process.cwd()): string {
+  return join(yangPqcResultDir(cwd), "git-cache");
+}
+
+/** Shown in scan banner Path for `-g/--git`. */
+export const GIT_SCAN_BANNER_PATH = `/${YANG_PQC_RESULT_DIR}/git-cache`;
+
 /** Ensure `yang-pqc-result/` exists under cwd; returns that directory path. */
 export function ensureYangPqcResultDir(cwd = process.cwd()): string {
   const dir = yangPqcResultDir(cwd);

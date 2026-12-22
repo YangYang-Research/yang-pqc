@@ -30,7 +30,7 @@ function writeConfig(cfg: PolicyUserConfig): void {
   writeFileSync(path, `${JSON.stringify(cfg, null, 2)}\n`, "utf8");
 }
 
-/** Pack id used when scan/baseline/verify omit `--policy`. */
+/** Pack id used when scan/snapshot/verify omit `--policy`. */
 export function getDefaultPolicyPack(): string {
   const raw = readConfig().default_policy_pack?.trim();
   const id = raw ? normalizePolicyPackId(raw) : "";

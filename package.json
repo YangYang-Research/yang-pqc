@@ -1,7 +1,7 @@
 {
   "name": "@yangyangxresearch/yang-pqc",
   "version": "0.1.0",
-  "description": "Post-quantum cryptography inventory (CBOM) scanner with CI baseline",
+  "description": "Post-quantum cryptography inventory (CBOM) scanner with CI snapshot gates",
   "type": "module",
   "bin": {
     "yang-pqc": "./bin/yang-pqc.js",

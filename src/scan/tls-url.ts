@@ -197,13 +197,37 @@ export function findingsFromTlsProbe(
   return out;
 }
 
-export async function scanTlsUrls(urls: string[], rules: PolicyRule[]): Promise<CbomFinding[]> {
-  const findings: CbomFinding[] = [];
+export interface TlsProbeRow {
+  display: string;
+  probe: TlsProbeResult;
+}
+
+export async function probeTlsUrls(urls: string[]): Promise<TlsProbeRow[]> {
   const unique = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
+  const rows: TlsProbeRow[] = [];
   for (const raw of unique) {
     const target = parseTlsScanUrl(raw);
     const probe = await probeTlsEndpoint(target);
-    findings.push(...findingsFromTlsProbe(target.display, probe, rules));
+    rows.push({ display: target.display, probe });
+  }
+  return rows;
+}
+
+export function tlsProbeSummary(rows: TlsProbeRow[]): string {
+  return rows
+    .map((r) => `${r.probe.protocol || "?"} ${r.probe.cipher || ""}`.trim())
+    .join("; ");
+}
+
+export function findingsFromTlsProbes(rows: TlsProbeRow[], rules: PolicyRule[]): CbomFinding[] {
+  const findings: CbomFinding[] = [];
+  for (const row of rows) {
+    findings.push(...findingsFromTlsProbe(row.display, row.probe, rules));
   }
   return findings;
+}
+
+export async function scanTlsUrls(urls: string[], rules: PolicyRule[]): Promise<CbomFinding[]> {
+  const rows = await probeTlsUrls(urls);
+  return findingsFromTlsProbes(rows, rules);
 }

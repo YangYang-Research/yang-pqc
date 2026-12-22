@@ -69,6 +69,7 @@ export const DEFAULT_EXCLUDE_GLOBS = [
   // Test trees
   "**/coverage/**",
   "**/tests/**",
+  "**/Tests/**",
   "**/test/**",
   "**/__tests__/**",
 

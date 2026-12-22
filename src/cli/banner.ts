@@ -2,7 +2,7 @@ import { currentVersion } from "./update.js";
 
 const RULE = "─".repeat(48);
 
-export type CliBannerMode = "root" | "scan" | "policy";
+export type CliBannerMode = "root" | "scan" | "policy" | "snapshot" | "verify";
 
 function titleLine(mode: CliBannerMode, version: string): string {
   switch (mode) {
@@ -10,6 +10,10 @@ function titleLine(mode: CliBannerMode, version: string): string {
       return `Yang-PQC - CBOM / PQC Inventory Scan · v${version}`;
     case "policy":
       return `Yang-PQC - CBOM / PQC Inventory Policy · v${version}`;
+    case "snapshot":
+      return `Yang-PQC - CBOM / PQC Inventory Snapshot · v${version}`;
+    case "verify":
+      return `Yang-PQC - CBOM / PQC Inventory Verify · v${version}`;
     default:
       return `Yang-PQC - CBOM / PQC Inventory · v${version}`;
   }
