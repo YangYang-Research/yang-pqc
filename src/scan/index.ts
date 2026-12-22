@@ -82,6 +82,7 @@ async function withScanPhase<T>(
 }
 
 export async function runScan(opts: ScanOptions): Promise<ScanResult> {
+  const scanStartedAt = Date.now();
   resetInternPool();
   const contentCache = new ScanContentCache();
   const store = new ScanFileStore();
@@ -95,7 +96,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   const inventory = await withScanPhase(
     r,
     "discovery",
-    () => buildScanInventory(root, maxDepth, onPath),
+    () => buildScanInventory(root, maxDepth, onPath, opts.excludeGlobs ?? []),
     (inv) => ({
       count: inv.files.length,
       detail: `code ${inv.codePaths.length}, config ${inv.configPaths.length}, keys ${inv.keyPaths.length}, dependency ${inv.depManifestPaths.length}, ast ${astSupportedCodeCount(inv.codePaths)}`,
@@ -161,6 +162,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     schema_version: 1,
     tool: { name: "@yangyangxresearch/yang-pqc", version: toolVersion() },
     scanned_at: new Date().toISOString(),
+    duration_ms: Date.now() - scanStartedAt,
     root,
     policy_pack: packId,
     summary: summarize(merged),

@@ -159,3 +159,4 @@ vite.config.ts.timestamp-*
 # Local IDE / CLI test config (not for commit)
 .cursor/
 .tmp-*.json
+ypqc-*.json

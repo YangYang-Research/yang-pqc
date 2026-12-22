@@ -9,10 +9,17 @@ export type WalkAccept = (ctx: { absPath: string; name: string; depth: number })
 /**
  * Parallel directory walk: each directory fans out with Promise.all (sibling subtrees overlap).
  */
+export type WalkPrune = (ctx: { relDir: string; dirName: string; depth: number }) => boolean;
+
 export async function walkFilesParallel(
   root: string,
   accept: WalkAccept,
-  opts?: { maxDepth?: number; onPath?: ScanPathProgress },
+  opts?: {
+    maxDepth?: number;
+    onPath?: ScanPathProgress;
+    /** Skip entire subtrees (relDir is path from scan root to directory being entered). */
+    pruneDir?: WalkPrune;
+  },
 ): Promise<string[]> {
   const absRoot = resolve(root);
   const maxDepth = opts?.maxDepth ?? 10;
@@ -35,6 +42,8 @@ export async function walkFilesParallel(
         if (SKIP_DIR_NAMES.has(ent.name)) continue;
         if (ent.isSymbolicLink()) continue;
         if (!isWithinScanRoot(absRoot, absPath)) continue;
+        const relDir = relative(absRoot, absPath).replaceAll("\\", "/");
+        if (opts?.pruneDir?.({ relDir, dirName: ent.name, depth: depth + 1 })) continue;
         subdirs.push(absPath);
         continue;
       }

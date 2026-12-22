@@ -1,5 +1,35 @@
 import { formatLocationUnderScanRoot } from "../scan/scan-root.js";
-import type { CbomFinding, Priority } from "../types.js";
+import type { CbomFinding, Priority, Severity } from "../types.js";
+
+const COLOR =
+  process.stderr.isTTY && !process.env.NO_COLOR
+    ? {
+        reset: "\x1b[0m",
+        bold: "\x1b[1m",
+        dim: "\x1b[2m",
+        red: "\x1b[31m",
+        yellow: "\x1b[33m",
+        cyan: "\x1b[36m",
+      }
+    : null;
+
+function colorSeverity(severity: string): string {
+  if (!COLOR) return severity;
+  switch (severity as Severity) {
+    case "critical":
+      return `${COLOR.red}${COLOR.bold}${severity}${COLOR.reset}`;
+    case "high":
+      return `${COLOR.red}${severity}${COLOR.reset}`;
+    case "medium":
+      return `${COLOR.yellow}${severity}${COLOR.reset}`;
+    case "low":
+      return `${COLOR.dim}${severity}${COLOR.reset}`;
+    case "info":
+      return `${COLOR.cyan}${severity}${COLOR.reset}`;
+    default:
+      return severity;
+  }
+}
 
 const PRI_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2 };
 const SEV_RANK: Record<string, number> = {
@@ -76,24 +106,53 @@ function columnWidths(rows: string[][]): number[] {
   });
 }
 
-function padRow(cells: string[], widths: number[]): string {
-  return cells.map((c, i) => clip(c, widths[i]!).padEnd(widths[i]!)).join("  ");
+const SEVERITY_COL = 1;
+
+function padRow(
+  cells: string[],
+  widths: number[],
+  decorate?: (col: number, plain: string) => string,
+): string {
+  return cells
+    .map((c, i) => {
+      const plain = clip(c, widths[i]!);
+      const visible = decorate ? decorate(i, plain) : plain;
+      return visible + " ".repeat(Math.max(0, widths[i]! - plain.length));
+    })
+    .join("  ");
+}
+
+export interface FindingsTableFormatResult {
+  text: string;
+  shown: number;
+  omitted: number;
+  total: number;
 }
 
 export function formatFindingsTable(
   findings: CbomFinding[],
-  opts: { scanRoot: string; indent?: string },
-): string {
+  opts: { scanRoot: string; indent?: string; maxRows?: number },
+): FindingsTableFormatResult {
   const indent = opts.indent ?? "  ";
+  const maxRows = opts.maxRows ?? Number.POSITIVE_INFINITY;
   if (findings.length === 0) {
-    return `${indent}(no findings)`;
+    return { text: `${indent}(no findings)`, shown: 0, omitted: 0, total: 0 };
   }
 
   const sorted = sortFindings(findings);
-  const data = sorted.map((f) => rowCells(f, opts.scanRoot));
+  const capped =
+    Number.isFinite(maxRows) && maxRows > 0 ? sorted.slice(0, Math.floor(maxRows)) : sorted;
+  const omitted = sorted.length - capped.length;
+  const data = capped.map((f) => rowCells(f, opts.scanRoot));
   const widths = columnWidths(data);
   const header = indent + padRow([...HEADERS], widths);
   const rule = indent + widths.map((w) => "─".repeat(w)).join("──");
-  const body = data.map((row) => indent + padRow(row, widths));
-  return [header, rule, ...body].join("\n");
+  const body = data.map(
+    (row) => indent + padRow(row, widths, (col, plain) => (col === SEVERITY_COL ? colorSeverity(plain) : plain)),
+  );
+  const lines = [header, rule, ...body];
+  if (omitted > 0) {
+    lines.push(`${indent}… +${omitted} more finding${omitted === 1 ? "" : "s"}`);
+  }
+  return { text: lines.join("\n"), shown: capped.length, omitted, total: sorted.length };
 }

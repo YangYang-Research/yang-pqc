@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { displayPathUnderScanRoot } from "../scan/scan-root.js";
 import { formatFindingsTable } from "./findings-table.js";
+import { defaultFindingsTableMaxRows } from "./table-limit.js";
 import type { ScanReporter } from "../types.js";
 import type { ScanResult, ScanSummary } from "../types.js";
 
@@ -59,6 +60,7 @@ function bannerFrame(version: string): string[] {
 
 export function printScanBanner(opts: {
   version: string;
+  workingFolder: string;
   root: string;
   policy: string;
 }): void {
@@ -69,8 +71,9 @@ export function printScanBanner(opts: {
   err(`${"─".repeat(64)}`);
   err();
   err();
-  err(`${BOLD}Path${RESET}     ${opts.root}`);
-  err(`${BOLD}Policy${RESET}   ${opts.policy}`);
+  err(`${BOLD}Working folder${RESET}  ${opts.workingFolder}`);
+  err(`${BOLD}Path${RESET}            ${opts.root}`);
+  err(`${BOLD}Policy${RESET}          ${opts.policy}`);
   err();
 }
 
@@ -314,7 +317,11 @@ export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
   };
 }
 
-export function printScanResultHeading(): void {
+export function printScanResultHeading(reporter?: ScanReporter): void {
+  reporter?.clearProgress();
+  if (process.stderr.isTTY) {
+    process.stderr.write("\n");
+  }
   err();
   err(`${BOLD}Result${RESET}`);
 }
@@ -337,10 +344,24 @@ export function scanResultStatus(summary: ScanSummary): {
   return { kind: "review", label: "Review" };
 }
 
-function formatScanResultHeadline(summary: ScanSummary): string {
+export function formatScanDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "—";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
+  const totalSec = Math.round(ms / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return sec > 0 ? `${min}m ${sec}s` : `${min}m`;
+}
+
+function formatScanResultHeadline(summary: ScanSummary, durationMs?: number): string {
   const { kind, label } = scanResultStatus(summary);
   const n = summary.total;
   const unit = `${n} finding${n === 1 ? "" : "s"}`;
+  const time =
+    durationMs != null
+      ? ` ${DIM}·${RESET} ${formatScanDuration(durationMs)}`
+      : "";
   if (process.stderr.isTTY) {
     const icon =
       kind === "pass"
@@ -348,27 +369,49 @@ function formatScanResultHeadline(summary: ScanSummary): string {
         : kind === "fail"
           ? `${RED}[✗]${RESET}`
           : `${YELLOW}[!]${RESET}`;
-    return `${SECTION_INDENT}${icon} ${label} ${DIM}-${RESET} ${unit}`;
+    return `${SECTION_INDENT}${icon} ${label} ${DIM}-${RESET} ${unit}${time}`;
   }
   const tag = kind === "pass" ? "[PASS]" : kind === "fail" ? "[FAIL]" : "[WARN]";
-  return `${SECTION_INDENT}${tag} ${label} - ${unit}`;
+  const timePlain = durationMs != null ? ` · ${formatScanDuration(durationMs)}` : "";
+  return `${SECTION_INDENT}${tag} ${label} - ${unit}${timePlain}`;
 }
 
-export function formatScanSummary(result: ScanResult, wrote?: string[]): string {
+export function formatScanSummary(
+  result: ScanResult,
+  opts?: { savedReportPath?: string; extraWrote?: string[] },
+): string {
   const s = result.summary;
+  const headline = formatScanResultHeadline(s, result.duration_ms);
   const table = formatFindingsTable(result.findings, {
     scanRoot: result.root,
     indent: SECTION_INDENT,
+    maxRows: defaultFindingsTableMaxRows(),
   });
-  const lines = [formatScanResultHeadline(s), "", table];
-  if (wrote?.length) {
-    lines.push("", "Wrote:", ...wrote.map((p) => `  ${p}`));
+  const lines = [headline, "", table.text];
+  if (table.omitted > 0) {
+    lines.push(
+      "",
+      `${SECTION_INDENT}${DIM}Shown ${table.shown} of ${table.total} findings (highest priority first).${RESET}`,
+    );
+  }
+  if (opts?.savedReportPath) {
+    const savedLine = process.stderr.isTTY
+      ? `${SECTION_INDENT}${GREEN}[→]${RESET} Report saved: ${opts.savedReportPath}`
+      : `${SECTION_INDENT}Report saved: ${opts.savedReportPath}`;
+    if (table.omitted === 0) lines.push("");
+    lines.push(savedLine);
+  }
+  if (opts?.extraWrote?.length) {
+    lines.push("", "Wrote:", ...opts.extraWrote.map((p) => `  ${p}`));
   }
   return lines.join("\n");
 }
 
-export function printScanSummary(result: ScanResult, wrote?: string[]): void {
-  for (const line of formatScanSummary(result, wrote).split("\n")) {
+export function printScanSummary(
+  result: ScanResult,
+  opts?: { savedReportPath?: string; extraWrote?: string[] },
+): void {
+  for (const line of formatScanSummary(result, opts).split("\n")) {
     err(line);
   }
 }

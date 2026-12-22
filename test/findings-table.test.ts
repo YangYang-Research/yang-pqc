@@ -19,7 +19,7 @@ const stubFinding = (over: Partial<CbomFinding> = {}): CbomFinding => ({
 });
 
 test("formatFindingsTable lists finding columns", () => {
-  const out = formatFindingsTable([stubFinding()], { scanRoot: "/repo" });
+  const out = formatFindingsTable([stubFinding()], { scanRoot: "/repo" }).text;
   assert.match(out, /Priority\s+Severity\s+Location/);
   assert.match(out, /P1\s+high/);
   assert.match(out, /src\/a\.ts:10/);
@@ -34,9 +34,23 @@ test("formatFindingsTable sorts P1 before P2", () => {
       stubFinding({ priority: "P1", location: { path: "a.ts", line: 1 } }),
     ],
     { scanRoot: "/repo" },
-  );
+  ).text;
   const lines = out.split("\n").filter((l) => l.includes(".ts"));
   assert.equal(lines.length, 2);
   assert.match(lines[0]!, /P1/);
   assert.match(lines[1]!, /P2/);
+});
+
+test("formatFindingsTable truncates with maxRows", () => {
+  const rows = Array.from({ length: 5 }, (_, i) =>
+    stubFinding({ location: { path: `f${i}.ts`, line: 1 } }),
+  );
+  const { text, shown, omitted, total } = formatFindingsTable(rows, {
+    scanRoot: "/repo",
+    maxRows: 2,
+  });
+  assert.equal(shown, 2);
+  assert.equal(omitted, 3);
+  assert.equal(total, 5);
+  assert.match(text, /\+3 more findings/);
 });

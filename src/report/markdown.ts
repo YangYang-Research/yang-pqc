@@ -7,6 +7,7 @@ export function renderMarkdown(result: ScanResult): string {
     "",
     `- **Tool:** ${result.tool.name} v${result.tool.version}`,
     `- **Scanned at:** ${result.scanned_at}`,
+    `- **Duration:** ${result.duration_ms}ms`,
     `- **Root:** \`${result.root}\``,
     `- **Policy:** ${result.policy_pack}`,
     "",
