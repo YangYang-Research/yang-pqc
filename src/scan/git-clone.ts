@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { ensureYangPqcResultDir, yangPqcResultDir } from "../cli/auto-report.js";
+import { ensureYangPqcWorkspace, yangPqcGitCacheDir } from "../cli/auto-report.js";
 
 const execFileAsync = promisify(execFile);
 const FETCH_TIMEOUT_MS = 120_000;
@@ -60,7 +60,7 @@ function normalizeGithubRemote(s: string): { remoteUrl: string; owner: string; r
 
 function githubCacheDir(cwd: string, remoteUrl: string, ref?: string): string {
   const key = createHash("sha256").update(`${remoteUrl}\0${ref ?? ""}`).digest("hex").slice(0, 16);
-  return join(yangPqcResultDir(cwd), "git-cache", key);
+  return join(yangPqcGitCacheDir(cwd), key);
 }
 
 /** Local checkout path for `-g/--git` (same dir `materializeGitScanRoot` uses). */
@@ -182,9 +182,9 @@ async function materializeGithubZip(
   return dir;
 }
 
-/** Fetch GitHub tree under `yang-pqc-result/git-cache/` via gh or public zip. */
+/** Fetch GitHub tree under `yang-pqc-workspace/git-cache/` via gh or public zip. */
 export async function materializeGitScanRoot(source: string, cwd = process.cwd()): Promise<string> {
-  ensureYangPqcResultDir(cwd);
+  ensureYangPqcWorkspace(cwd);
   const { remoteUrl, ref, owner, repo } = parseGitScanSource(source);
   const dir = githubCacheDir(cwd, remoteUrl, ref);
 
