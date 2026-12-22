@@ -41,6 +41,8 @@ test("AST scan finds JWT alg across source languages and skips comments", async 
   writeFileSync(join(dir, "token.cs"), 'class Token { string Alg() { return "HS256"; } }\n');
   writeFileSync(join(dir, "token.kt"), 'fun alg(): String { return "HS256" }\n');
   writeFileSync(join(dir, "token.swift"), 'func alg() -> String { return "HS256" }\n');
+  writeFileSync(join(dir, "token.m"), 'NSString *alg() { return @"HS256"; }\n');
+  writeFileSync(join(dir, "token.dart"), 'String alg() => "HS256";\n');
   writeFileSync(join(dir, "token.c"), 'const char *alg(void) { return "HS256"; }\n');
   writeFileSync(join(dir, "token.cpp"), 'const char *alg() { return "HS256"; }\n');
   writeFileSync(join(dir, "token.js"), 'export const alg = "HS256";\n');
@@ -71,6 +73,8 @@ test("AST scan finds JWT alg across source languages and skips comments", async 
     "token.cs",
     "token.kt",
     "token.swift",
+    "token.m",
+    "token.dart",
     "token.c",
     "token.cpp",
     "token.js",

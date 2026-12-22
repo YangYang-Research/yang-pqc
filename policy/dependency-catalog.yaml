@@ -1,3 +1,5 @@
+# Dep CBOM: classical / hybrid_capable packages can raise findings; native_pqc entries are recognized only.
+# policy_violations on findings: yyng.deps.<posture>.<role> or yyng.deps.heuristic.<role> — not per-package ids.
 packages:
   - ecosystem: npm
     name: jsonwebtoken
@@ -41,6 +43,153 @@ packages:
     known_algorithms: [ML-KEM, ML-DSA]
     recommended_upgrade: []
     priority: P3
+  - ecosystem: go
+    name: github.com/cloudflare/circl
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: pypi
+    name: liboqs-python
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: pypi
+    name: liboqs
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: cargo
+    name: rustls-post-quantum
+    pqc_posture: native_pqc
+    crypto_role: tls
+    known_algorithms: [ML-KEM, Hybrid TLS]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: cargo
+    name: oqs
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: cargo
+    name: liboqs-sys
+    pqc_posture: native_pqc
+    crypto_role: kem
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA]
+    recommended_upgrade: []
+    priority: P3
+  - ecosystem: maven
+    name: org.bouncycastle:bcprov-jdk18on
+    pqc_posture: hybrid_capable
+    crypto_role: tls
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA, RSA, ECDSA]
+    recommended_upgrade: [Use BC 1.79+ PQC providers for new work]
+    priority: P2
+  - ecosystem: gradle
+    name: org.bouncycastle:bcprov-jdk18on
+    pqc_posture: hybrid_capable
+    crypto_role: tls
+    known_algorithms: [ML-KEM, ML-DSA, SLH-DSA, RSA, ECDSA]
+    recommended_upgrade: [Use BC 1.79+ PQC providers for new work]
+    priority: P2
+  - ecosystem: npm
+    name: fast-jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256, ES256]
+    recommended_upgrade: [jose with HS384, ML-DSA for asymmetric]
+    priority: P2
+  - ecosystem: npm
+    name: passport-jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [jose with HS384]
+    priority: P2
+  - ecosystem: npm
+    name: aws-jwt-verify
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [RS256, ES256]
+    recommended_upgrade: [Verify RS256/ES256 usage; plan ML-DSA where issuer allows]
+    priority: P2
+  - ecosystem: npm
+    name: "@nestjs/jwt"
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Configure HS384 / migrate signing to jose]
+    priority: P2
+  - ecosystem: npm
+    name: paseto
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [Ed25519, P-256]
+    recommended_upgrade: [Track PASETO v4 PQC options; prefer HS384/JWS stacks where applicable]
+    priority: P2
+  - ecosystem: npm
+    name: argon2
+    pqc_posture: classical_only
+    crypto_role: kdf
+    known_algorithms: [argon2]
+    recommended_upgrade: [PBKDF2-SHA-384 for new KDF choices]
+    priority: P3
+  - ecosystem: npm
+    name: bcryptjs
+    pqc_posture: classical_only
+    crypto_role: kdf
+    known_algorithms: [bcrypt]
+    recommended_upgrade: [PBKDF2-SHA-384]
+    priority: P3
+  - ecosystem: npm
+    name: elliptic
+    pqc_posture: classical_only
+    crypto_role: asymmetric_sig
+    known_algorithms: [P-256, secp256k1]
+    recommended_upgrade: [ML-DSA-65, avoid ECDSA for long-lived trust]
+    priority: P2
+  - ecosystem: npm
+    name: node-rsa
+    pqc_posture: classical_only
+    crypto_role: asymmetric_sig
+    known_algorithms: [RSA]
+    recommended_upgrade: [ML-DSA-65, ML-KEM-768]
+    priority: P2
+  - ecosystem: npm
+    name: libsodium-wrappers
+    pqc_posture: classical_only
+    crypto_role: symmetric
+    known_algorithms: [Ed25519, X25519, ChaCha20-Poly1305]
+    recommended_upgrade: [Hybrid KEX where needed; track libsodium PQC roadmap]
+    priority: P2
+  - ecosystem: go
+    name: github.com/golang-jwt/jwt/v5
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384; plan ML-DSA for asymmetric]
+    priority: P2
+  - ecosystem: go
+    name: github.com/lestrrat-go/jose/v3
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [HS384, RS256, ES256]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT]
+    priority: P2
+  - ecosystem: go
+    name: github.com/go-jose/go-jose/v4
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [RS256, ES256, RSA-OAEP]
+    recommended_upgrade: [Prefer HS384 / ML-KEM where applicable]
+    priority: P2
   - ecosystem: cargo
     name: jsonwebtoken
     pqc_posture: classical_only
@@ -62,6 +211,20 @@ packages:
     known_algorithms: [ECDSA, RSA, AES]
     recommended_upgrade: [Plan hybrid KEM for TLS termination]
     priority: P2
+  - ecosystem: cargo
+    name: rustls
+    pqc_posture: unknown
+    crypto_role: tls
+    known_algorithms: [ECDHE, AES-GCM]
+    recommended_upgrade: [Track rustls PQC / hybrid KEX]
+    priority: P2
+  - ecosystem: cargo
+    name: aws-lc-rs
+    pqc_posture: native_pqc
+    crypto_role: tls
+    known_algorithms: [ML-KEM, ML-DSA, Hybrid TLS, RSA, ECDSA]
+    recommended_upgrade: []
+    priority: P3
   - ecosystem: pypi
     name: PyJWT
     pqc_posture: classical_only
@@ -76,6 +239,34 @@ packages:
     known_algorithms: [RSA, ECDSA]
     recommended_upgrade: [Track pyca PQC support]
     priority: P2
+  - ecosystem: pypi
+    name: python-jose
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: pypi
+    name: authlib
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256, ES256]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT]
+    priority: P2
+  - ecosystem: pypi
+    name: jwcrypto
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [RS256, ES256, RSA-OAEP]
+    recommended_upgrade: [Prefer HS384 / ML-DSA migration path]
+    priority: P2
+  - ecosystem: pypi
+    name: PyNaCl
+    pqc_posture: classical_only
+    crypto_role: symmetric
+    known_algorithms: [Ed25519, X25519]
+    recommended_upgrade: [Hybrid KEX for long-lived secrets]
+    priority: P2
   - ecosystem: maven
     name: io.jsonwebtoken:jjwt
     pqc_posture: classical_only
@@ -83,8 +274,57 @@ packages:
     known_algorithms: [HS256, RS256]
     recommended_upgrade: [Prefer HS384]
     priority: P2
+  - ecosystem: maven
+    name: com.nimbusds:nimbus-jose-jwt
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [HS384, RS256, ES256]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT]
+    priority: P2
+  - ecosystem: maven
+    name: com.auth0:java-jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: gradle
+    name: com.nimbusds:nimbus-jose-jwt
+    pqc_posture: hybrid_capable
+    crypto_role: jwt
+    known_algorithms: [HS384, RS256, ES256]
+    recommended_upgrade: [Prefer HS384 for symmetric JWT]
+    priority: P2
+  - ecosystem: nuget
+    name: System.IdentityModel.Tokens.Jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384 / track .NET PQC JWT]
+    priority: P2
+  - ecosystem: nuget
+    name: Microsoft.IdentityModel.Tokens
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256, RSA]
+    recommended_upgrade: [Prefer HS384 where supported]
+    priority: P2
+  - ecosystem: nuget
+    name: BouncyCastle.Cryptography
+    pqc_posture: classical_only
+    crypto_role: tls
+    known_algorithms: [RSA, ECDSA, AES]
+    recommended_upgrade: [Track Bouncy Castle PQC modules]
+    priority: P2
   - ecosystem: gem
     name: jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: gem
+    name: json-jwt
     pqc_posture: classical_only
     crypto_role: jwt
     known_algorithms: [HS256, RS256]
@@ -97,12 +337,123 @@ packages:
     known_algorithms: [HS256, RS256]
     recommended_upgrade: [Prefer HS384]
     priority: P2
+  - ecosystem: composer
+    name: lcobucci/jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [Prefer HS384]
+    priority: P2
+  - ecosystem: cocoapods
+    name: JWTDecode
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [RS256, ES256]
+    recommended_upgrade: [Verify tokens with PQC-ready identity provider; migrate asymmetric to ML-DSA when issuers support it]
+    priority: P2
+  - ecosystem: cocoapods
+    name: SwiftJWT
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [HS384 for symmetric; ML-DSA when available]
+    priority: P2
+  - ecosystem: swift
+    name: swift-jwt
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [HS384 for symmetric; ML-DSA when available]
+    priority: P2
+  - ecosystem: pub
+    name: dart_jsonwebtoken
+    pqc_posture: classical_only
+    crypto_role: jwt
+    known_algorithms: [HS256, RS256]
+    recommended_upgrade: [HS384 for symmetric; ML-DSA when available]
+    priority: P2
 name_patterns:
   - pattern: '*jwt*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*jose*'
+    crypto_role: jwt
+    pqc_posture: hybrid_capable
+    priority: P2
+  - pattern: '*golang-jwt*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*go-jose*'
+    crypto_role: jwt
+    pqc_posture: hybrid_capable
+    priority: P2
+  - pattern: '*nimbus*'
+    crypto_role: jwt
+    pqc_posture: hybrid_capable
+    priority: P2
+  - pattern: '*java-jwt*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*php-jwt*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*lcobucci*'
     crypto_role: jwt
     pqc_posture: classical_only
     priority: P2
   - pattern: '*openssl*'
     crypto_role: tls
     pqc_posture: unknown
+    priority: P2
+  - pattern: '*rustls*'
+    crypto_role: tls
+    pqc_posture: unknown
+    priority: P2
+  - pattern: '*bouncy*'
+    crypto_role: tls
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*bcprov*'
+    crypto_role: tls
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*libsodium*'
+    crypto_role: symmetric
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*paseto*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*noble/post-quantum*'
+    crypto_role: kem
+    pqc_posture: native_pqc
+    priority: P3
+  - pattern: '*liboqs*'
+    crypto_role: kem
+    pqc_posture: native_pqc
+    priority: P3
+  - pattern: '*circl*'
+    crypto_role: kem
+    pqc_posture: native_pqc
+    priority: P3
+  - pattern: '*rustls-post-quantum*'
+    crypto_role: tls
+    pqc_posture: native_pqc
+    priority: P3
+  - pattern: '*liboqs-python*'
+    crypto_role: kem
+    pqc_posture: native_pqc
+    priority: P3
+  - pattern: '*JWTDecode*'
+    crypto_role: jwt
+    pqc_posture: classical_only
+    priority: P2
+  - pattern: '*SwiftJWT*'
+    crypto_role: jwt
+    pqc_posture: classical_only
     priority: P2

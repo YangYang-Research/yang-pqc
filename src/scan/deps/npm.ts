@@ -89,11 +89,12 @@ function parsePackageLock(
     if (!pkgPath || pkgPath === "") continue;
     const name = pkgPath.startsWith("node_modules/") ? pkgPath.replace(/^node_modules\//, "") : pkgPath;
     if (!name || !meta.version) continue;
+    const scope = direct.has(name) ? "direct" : "transitive";
     deps.push({
       name: name.split("node_modules/").pop() ?? name,
       version: meta.version,
-      scope: direct.has(name) ? "direct" : "transitive",
-      manifest_path: "package-lock.json",
+      scope,
+      manifest_path: scope === "direct" ? "package.json" : "package-lock.json",
     });
   }
   if (deps.length === 0) {

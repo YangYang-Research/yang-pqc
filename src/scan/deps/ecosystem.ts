@@ -4,6 +4,11 @@ import type { ScanFileStore } from "../file-store.js";
 import { collectNpmDeps } from "./npm.js";
 import { collectGoDeps } from "./go.js";
 import { readManifestText } from "./read.js";
+import {
+  findGradleVersionCatalogPath,
+  parseGradleVersionCatalog,
+  type GradleCatalogLibrary,
+} from "./gradle-catalog.js";
 
 export interface CollectedDep {
   ecosystem: string;
@@ -28,6 +33,9 @@ const EXACT_MANIFESTS: Record<string, string> = {
   "packages.config": "nuget",
   "Package.swift": "swift",
   "pubspec.yaml": "pub",
+  Podfile: "cocoapods",
+  "Podfile.lock": "cocoapods",
+  "libs.versions.toml": "gradle",
 };
 
 export function ecosystemForManifestName(name: string): string | null {
@@ -163,7 +171,19 @@ function parsePom(text: string, manifest_path: string): CollectedDep[] {
   return out;
 }
 
-function parseGradle(text: string, manifest_path: string): CollectedDep[] {
+function gradleCatalogMap(projectDir: string, store?: ScanFileStore): Map<string, GradleCatalogLibrary> {
+  const catPath = findGradleVersionCatalogPath(projectDir);
+  if (!catPath) return new Map();
+  const catText = readManifestText(catPath, store);
+  if (catText == null) return new Map();
+  return parseGradleVersionCatalog(catText);
+}
+
+function parseGradle(
+  text: string,
+  manifest_path: string,
+  catalog: Map<string, GradleCatalogLibrary>,
+): CollectedDep[] {
   const out: CollectedDep[] = [];
   const re =
     /(?:implementation|api|compileOnly|runtimeOnly|testImplementation|classpath)\s*[\( ]\s*['"]([^'"]+)['"]/g;
@@ -174,6 +194,21 @@ function parseGradle(text: string, manifest_path: string): CollectedDep[] {
     const name = parts.length >= 2 ? `${parts[0]}:${parts[1]}` : coord;
     const version = parts[2] ?? "*";
     pushDep(out, "gradle", name, version, manifest_path);
+  }
+  const libsRe =
+    /(?:implementation|api|compileOnly|runtimeOnly|testImplementation|classpath)\s*\(?\s*libs\.([a-zA-Z0-9_.-]+)/g;
+  while ((m = libsRe.exec(text)) !== null) {
+    const alias = m[1];
+    const lib = catalog.get(alias) ?? catalog.get(alias.replace(/\./g, "-"));
+    if (lib) pushDep(out, "gradle", lib.name, lib.version, manifest_path);
+  }
+  return out;
+}
+
+function parseGradleVersionCatalogToml(text: string, manifest_path: string): CollectedDep[] {
+  const out: CollectedDep[] = [];
+  for (const lib of parseGradleVersionCatalog(text).values()) {
+    pushDep(out, "gradle", lib.name, lib.version, manifest_path);
   }
   return out;
 }
@@ -216,6 +251,37 @@ function parseNuget(text: string, manifest_path: string): CollectedDep[] {
   const pkg = /<package\s+id="([^"]+)"\s+version="([^"]+)"/gi;
   while ((m = pkg.exec(text)) !== null) {
     pushDep(out, "nuget", m[1], m[2], manifest_path);
+  }
+  return out;
+}
+
+function parsePodfile(text: string, manifest_path: string): CollectedDep[] {
+  const out: CollectedDep[] = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("pod ")) continue;
+    const m = trimmed.match(/^pod\s+['"]([^'"]+)['"]/);
+    if (!m) continue;
+    const ver =
+      trimmed.match(/['"][^'"]+['"]\s*,\s*['"]([^'"]+)['"]/)?.[1] ??
+      trimmed.match(/['"][^'"]+['"]\s*,\s*~>\s*['"]?([^'")\s]+)/)?.[1] ??
+      "*";
+    pushDep(out, "cocoapods", m[1], ver.replace(/^~>\s*/, ""), manifest_path);
+  }
+  return out;
+}
+
+function parsePodfileLock(text: string, manifest_path: string): CollectedDep[] {
+  const out: CollectedDep[] = [];
+  let inPods = false;
+  for (const line of text.split("\n")) {
+    if (line.trim() === "PODS:") {
+      inPods = true;
+      continue;
+    }
+    if (inPods && /^\S/.test(line) && !line.startsWith(" ")) break;
+    const m = line.match(/^\s+-\s+([^\s(]+)\s+\(([^)]+)\)/);
+    if (m) pushDep(out, "cocoapods", m[1], m[2].trim(), manifest_path);
   }
   return out;
 }
@@ -292,11 +358,21 @@ export function collectDepsFromManifest(absPath: string, store?: ScanFileStore):
   if (name === "pyproject.toml") return parsePyproject(text, name);
   if (name === "Pipfile") return parsePipfile(text, name);
   if (name === "pom.xml") return parsePom(text, name);
-  if (name === "build.gradle" || name === "build.gradle.kts") return parseGradle(text, name);
+  if (name === "build.gradle" || name === "build.gradle.kts") {
+    return parseGradle(text, name, gradleCatalogMap(projectDir, store));
+  }
+  if (name === "libs.versions.toml") {
+    const manifest_path = absPath.replaceAll("\\", "/").endsWith("gradle/libs.versions.toml")
+      ? "gradle/libs.versions.toml"
+      : name;
+    return parseGradleVersionCatalogToml(text, manifest_path);
+  }
   if (name === "Gemfile") return parseGemfile(text, name);
   if (name === "composer.json") return parseComposer(text, name);
   if (ecosystem === "nuget") return parseNuget(text, name);
   if (name === "Package.swift") return parseSwift(text, name);
   if (name === "pubspec.yaml") return parsePubspec(text, name);
+  if (name === "Podfile") return parsePodfile(text, name);
+  if (name === "Podfile.lock") return parsePodfileLock(text, name);
   return [];
 }

@@ -8,6 +8,11 @@ import { collectDepsFromManifest } from "./deps/ecosystem.js";
 import type { ScanPathProgress } from "./progress.js";
 import type { ScanInventory } from "./inventory.js";
 import type { ScanFileStore } from "./file-store.js";
+import {
+  dependencyPolicyViolations,
+  findDependencyDeclarationLine,
+  formatDependencyAlgorithm,
+} from "./deps/locate.js";
 
 function matchPattern(name: string, pattern: string): boolean {
   const re = new RegExp(
@@ -41,6 +46,7 @@ export function scanNpmManifestAtFile(
         dep.scope,
         dep.manifest_path,
         catalog,
+        store,
       ),
     );
   }
@@ -67,6 +73,7 @@ export function scanGoManifestAtFile(
         dep.scope,
         dep.manifest_path,
         catalog,
+        store,
       ),
     );
   }
@@ -101,6 +108,7 @@ export function scanDepManifestAtFile(
         dep.scope,
         dep.manifest_path,
         catalog,
+        store,
       ),
     );
   }
@@ -158,6 +166,7 @@ function depToFindings(
   scope: "direct" | "transitive",
   manifest_path: string,
   catalog: ReturnType<typeof loadDependencyCatalog>,
+  store?: ScanFileStore,
 ): CbomFinding[] {
   const entry = catalog.packages.find((p) => p.ecosystem === ecosystem && p.name === name);
   const pattern = catalog.name_patterns.find((p) => matchPattern(name, p.pattern));
@@ -167,12 +176,31 @@ function depToFindings(
   if (posture === "native_pqc") return [];
 
   const rule_id = entry ? `dep.catalog.${name}` : `dep.heuristic.${pattern?.pattern}`;
+  const manifestBasename = basename(manifest_path);
   const relManifest =
     relative(scanRootAbs, join(projectDir, manifest_path)).replaceAll("\\", "/") || manifest_path;
+
+  let line: number | null = null;
+  let snippet: string | undefined;
+  const manifestAbs = join(projectDir, manifest_path);
+  const manifestRead = store?.getText(manifestAbs);
+  if (manifestRead?.ok) {
+    line = findDependencyDeclarationLine(manifestRead.text, manifestBasename, name);
+    if (line != null) {
+      snippet = manifestRead.text.split("\n")[line - 1]?.trim().slice(0, 200);
+    }
+  }
+
+  const cryptoRole = entry?.crypto_role ?? pattern?.crypto_role;
+  const knownAlgs = entry?.known_algorithms;
+  const algorithm = formatDependencyAlgorithm(cryptoRole, knownAlgs, posture);
+  const confidence = entry ? "catalog" : "heuristic";
+  const violations = dependencyPolicyViolations(posture, cryptoRole, confidence);
+
   const fp = findingFingerprint({
     rule_id,
     source: "dependency",
-    location: { path: relManifest, line: null },
+    location: { path: relManifest, line },
     package: { ecosystem, name, version, scope },
   });
 
@@ -191,18 +219,20 @@ function depToFindings(
       id: findingId(fp),
       source: "dependency",
       rule_id,
-      location: { path: relManifest, line: null },
+      algorithm,
+      role: cryptoRole,
+      location: { path: relManifest, line, snippet },
       post_quantum_impact: quantum,
       nist_status: "transition",
-      policy_violations: [],
+      policy_violations: violations,
       recommended: rec,
       priority,
       severity: posture === "classical_only" ? "high" : "low",
       package: { ecosystem, name, version, scope },
-      crypto_role: entry?.crypto_role ?? pattern?.crypto_role,
-      known_algorithms: entry?.known_algorithms,
+      crypto_role: cryptoRole,
+      known_algorithms: knownAlgs,
       pqc_posture: posture,
-      confidence: entry ? "catalog" : "heuristic",
+      confidence,
       fingerprint: fp,
     },
   ];

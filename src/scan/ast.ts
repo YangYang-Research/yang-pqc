@@ -6,6 +6,11 @@ import { Language, Parser, type Node as TsNode } from "web-tree-sitter";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { CbomFinding, PolicyRule } from "../types.js";
 import { grammarIdForFileName, wasmFileForGrammar } from "./ast-grammars.js";
+import {
+  isJvmSourceGrammar,
+  jvmFileNeedsAstPass,
+  scanJvmCryptoGetInstanceCalls,
+} from "./ast-jvm-crypto.js";
 import { buildPatternIndex, rulesMatchingLine, textMatchesPrefilter } from "./pattern-index.js";
 import { internString } from "./intern.js";
 import { isAllowlistedMatch } from "./allowlist-context.js";
@@ -242,6 +247,9 @@ export async function scanAstJobs(
       const tree = parser.parse(job.text);
       if (!tree) continue;
       findings.push(...scanTree(tree.rootNode, entries, absRoot, job.absFile, job.lineOffset));
+      if (isJvmSourceGrammar(job.grammarId)) {
+        findings.push(...scanJvmCryptoGetInstanceCalls(tree.rootNode, absRoot, job.absFile, job.lineOffset));
+      }
       tree.delete();
     } catch {
       continue;
@@ -314,10 +322,11 @@ export async function scanAst(
   for (const absFile of inventory.codePaths) {
     const name = absFile.split(/[/\\]/).pop() ?? "";
     if (!grammarIdForFileName(name)) continue;
-    const rel = relative(scanRoot, absFile).replaceAll("\\", "/");
-    if (rgPaths && !rgPaths.has(rel)) continue;
     const read = store.getText(absFile);
     if (!read.ok) continue;
+    const rel = relative(scanRoot, absFile).replaceAll("\\", "/");
+    const grammarId = grammarIdForFileName(name);
+    if (rgPaths && !rgPaths.has(rel) && !jvmFileNeedsAstPass(read.text, grammarId)) continue;
     if (prefilterLiterals && !textMatchesPrefilter(read.text, prefilterLiterals)) continue;
     jobs.push(...jobsForFile(absFile, read.text));
   }
