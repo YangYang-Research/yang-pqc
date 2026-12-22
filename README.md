@@ -1,153 +1,65 @@
-# @yangyangxresearch/yang-pqc
+# Yang Post-Quantum Cryptography - CBOM / PQC Inventory
 
-Repository: [YangYang-Research/yang-pqc](https://github.com/YangYang-Research/yang-pqc)
+See what cryptography your application actually uses — in code, configuration, dependencies, and on the wire — and how it lines up with post-quantum and compliance expectations.
 
-Post-quantum cryptography inventory (CBOM) scanner for application repos. Produces JSON, Markdown, CycloneDX 1.6, and SARIF 2.1; supports CI snapshot gates for **new** findings only.
+[![ci](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml) [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-## Requirements
+---
 
-- Node.js 20+
+## Why teams use it
 
-Ripgrep ships with the package (`@vscode/ripgrep`). System `rg` on `PATH` is an optional fallback.
+Shipping crypto is easy to scatter and hard to audit. Yang PQC turns a repository (or a GitHub project, or a TLS endpoint) into a **cryptography bill of materials (CBOM)**: what algorithms show up, where they live, and which policy rules they touch. Security and platform teams use it for PQC readiness reviews, release checks, and evidence for auditors — without maintaining a separate spreadsheet of every JWT library and cipher string.
 
-## Install
+## What you get
 
-**From npm (after publish)**
+| Outcome | Detail |
+|--------|--------|
+| **Inventory** | One pass over source, config, dependencies, keys, and live TLS |
+| **Standards** | Pluggable policy packs (NIST, CNSA, PCI-style rules, Yang compliance baseline, and more) |
+| **Artifacts** | JSON CBOM, Markdown summary, CycloneDX 1.6, SARIF 2.1 for downstream tools |
+| **Workflow** | Run locally, in CI, or against a remote repo — same policy language everywhere |
+
+## Get started
+
+Node.js 20+.
 
 ```bash
 npm install -D @yangyangxresearch/yang-pqc
-npx @yangyangxresearch/yang-pqc scan --path .
 ```
 
-Unscoped `npx yang-pqc` does **not** resolve this package — use `@yangyangxresearch/yang-pqc` or a local clone below.
-
-**From a git clone (before publish)**
+Then run **`yang-pqc`** from your project (via `npx` or `package.json` scripts):
 
 ```bash
-git clone https://github.com/YangYang-Research/yang-pqc.git
-cd yang-pqc && npm ci && npm run build
-node dist/cli.js scan /path/to/repo
-# one-off from any directory:
-npx --package /path/to/yang-pqc yang-pqc scan --path .
-# or link globally once:
-npm link && yang-pqc scan --path .
+npx yang-pqc scan -p .
+npx yang-pqc scan -g org/repo
+npx yang-pqc scan -u example.com
+npx yang-pqc scan -p . -f sarif -o results.sarif
 ```
-
-## Invoking the CLI
-
-| Where you run | Command |
-|---------------|---------|
-| Inside `yang-pqc` (after `npm ci`) | `npx yang-pqc scan …` |
-| Any folder (local clone, **not on npm yet**) | `npx --package /path/to/yang-pqc yang-pqc scan …` |
-| Machine-wide (once) | `cd yang-pqc && npm link` → `yang-pqc scan …` |
-| After `npm publish` | `npx @yangyangxresearch/yang-pqc scan …` |
-
-`npx yang-pqc` from another repo (e.g. `yangyang` monorepo) hits the public npm name and 404s until publish.
-
-## Commands
-
-```bash
-# Console summary (full export table UI planned later)
-npx @yangyangxresearch/yang-pqc scan --path /path/to/repo --policy yyng-default
-
-# Export JSON to stdout or file
-npx @yangyangxresearch/yang-pqc scan --path . -f json
-
-# Write file (extension must match -f)
-npx @yangyangxresearch/yang-pqc scan --path . -f json -o cbom.json
-npx @yangyangxresearch/yang-pqc scan --path . -f sarif -o results.sarif
-
-# Policy packs
-npx @yangyangxresearch/yang-pqc policy --list
-npx @yangyangxresearch/yang-pqc policy --show yyng-default
-npx @yangyangxresearch/yang-pqc policy --set-policy              # interactive menu (TTY)
-npx @yangyangxresearch/yang-pqc policy --set-policy yyng-pqc-compliance
-
-# Snapshot — freeze accepted findings (JSON stores `policy`; verify rescans with that pack)
-npx @yangyangxresearch/yang-pqc snapshot -c -p . --policy yyng-default -o .pqc-snapshot.json
-npx @yangyangxresearch/yang-pqc verify -p . -s .pqc-snapshot.json
-
-npx @yangyangxresearch/yang-pqc update --yes
-```
-
-### Scan flags
-
-| Flag | Description |
-|------|-------------|
-| `--path` / `-p` | Path to scan (required) |
-| `--max-depth` | Directory search depth for ripgrep + config/key walks (default **10**, max **20**) |
-| `-f` / `--format` | `json`, `md`, `cyclonedx`, `sarif` (stdout if no `-o`) |
-| `-o` / `--output` | Output filename (**requires `-f`**); extension must match format |
-| `--policy` | Pack id (`yyng-default` = full merge of every pack under `policy/packs/`) |
-| `-e` / `--exclude` | Extra repo-relative exclude (repeatable; `vendor`, `legacy/**`, comma-separated) — **adds** to built-in skips (`node_modules`, `dist`, …) |
-
-Console scan auto-writes a full JSON report to the working directory as `ypqc-YYYYMMDD-HHMMSS.json` and prints up to **60** table rows on a TTY (priority order).
 
 ## Policy
 
-User default pack (`policy --set-policy`) is stored in `~/.yang-pqc/config.json` (override with `YANG_PQC_CONFIG`).
+Aligned rule sets for NIST, CNSA, PCI, EU, and Yang compliance — so the same inventory can be judged against the standard your organization cares about. Packs are defined in [`policy/packs/`](policy/packs/).
 
-YAML under [`policy/`](policy/): edit packs and `dependency-catalog.yaml` — do not hardcode catalog labels in TypeScript.
+| Policy | Rules | Description |
+|--------|------:|-------------|
+| `yyng-default` | 92 | Full merge of every pack below (`yyng-pqc-compliance` first, then A→Z) |
+| `yyng-pqc-compliance` | 36 | Yang product baseline — JWT, TLS, PEM, and PQC markers |
+| `nist-ir8547` | 2 | Light NIST IR 8547 transition overlay |
+| `nist-ir8547-full` | 7 | Broader NIST IR 8547 — public key, TLS, and hash posture |
+| `nsa-2026-urgent` | 2 | NSA urgent guidance on classical curves and EdDSA |
+| `cnsa-2.0` | 8 | CNSA 2.0 algorithms (ML-KEM-1024, ML-DSA-87, AES-256) |
+| `nist-sp800-131a` | 8 | NIST SP 800-131A disallowed and deprecated algorithms |
+| `bsi-tr-02102` | 6 | BSI TR-02102 hybrid and EU migration posture |
+| `eu-pqc-joint-2030` | 4 | EU joint statement on sensitive data by 2030 |
+| `pci-dss-crypto` | 5 | PCI-oriented TLS and symmetric crypto restrictions |
+| `sp800-208-firmware` | 4 | NIST SP 800-208 stateful hash signatures (LMS/XMSS) for firmware |
+| `mozilla-intermediate-tls` | 4 | Mozilla Intermediate TLS configuration hygiene |
+| `pqc-inventory-positive` | 6 | Informational markers when post-quantum crypto is present |
 
-| Pack id | Standard / intent |
-|---------|-------------------|
-| `yyng-default` | Merges **all** other packs (`yyng-pqc-compliance` first, then A→Z) |
-| `yyng-pqc-compliance` | Yang product crypto compliance rules (JWT, TLS, PEM, PQC markers) |
-| `nist-ir8547` | Light NIST IR 8547 overlay |
-| `nist-ir8547-full` | Broader IR 8547 transition (PK, TLS, hashes) |
-| `nsa-2026-urgent` | NSA urgent classical curves / EdDSA |
-| `cnsa-2.0` | CNSA 2.0 param sets (ML-KEM-1024, ML-DSA-87, AES-256) |
-| `nist-sp800-131a` | SP 800-131A classical disallowed/deprecated |
-| `bsi-tr-02102` | BSI TR-02102 hybrid / EU migration |
-| `eu-pqc-joint-2030` | EU joint statement (2030 sensitive data) |
-| `pci-dss-crypto` | PCI-style TLS/symmetric bans |
-| `sp800-208-firmware` | LMS/XMSS firmware signing |
-| `mozilla-intermediate-tls` | Mozilla Intermediate TLS hygiene |
-| `pqc-inventory-positive` | Info-only PQC presence markers |
+## Contribution
 
-```bash
-npx @yangyangxresearch/yang-pqc scan --path . --policy cnsa-2.0
-```
-
-**TLS** (`category: tls` in `yyng-pqc-compliance`): deprecated protocols (SSLv3/TLS1.0–1.1), classical cipher/KEX strings, TLS 1.2-only caps, PQ/hybrid OK markers (`X25519MLKEM768`), PEM/X.509 classical cert hints. Config discovery covers YAML/YML, TOML, JSONC, INI/CFG/CONF/CNF, `.env*`, properties, XML, Terraform/HCL, nginx, Dockerfile/Caddyfile, Wrangler (`toml`/`json`/`jsonc`), and config-like JSON (`*config*`, `settings.json`, `appsettings*.json`). Skips lockfiles, `package.json`, `tsconfig*.json`, and `*.i18n.yaml`.
-
-**Mobile (Android / iOS / Flutter):** Source under `android/`, `ios/`, etc. is inventoried like any other tree (skips only standard build/cache dirs). **Code** extensions include **Kotlin** (`.kt`/`.kts`), **Java**, **Swift**, **Objective-C** (`.m`/`.mm`), and **Dart** (Flutter). Policy rules in `yyng-pqc-compliance` add Android JVM crypto (`Cipher.getInstance`, `MessageDigest`, `KeyProperties`, …) and Apple Security/CommonCrypto (`kSecAttrKeyTypeRSA`, `SecKeyAlgorithm`, `CC_MD5`, …) on top of cross-language JWT/TLS/symmetric patterns. **JVM AST:** Kotlin/Java files with `Cipher` / `MessageDigest` / `Mac` / `Signature` `.getInstance(` are parsed even when ripgrep had no string-literal hit; non-literal arguments raise `ast.jvm-crypto-getinstance` (dynamic algorithm). **Deps:** Gradle (`build.gradle` / `.kts`) including `implementation(libs.*)` resolved via **`gradle/libs.versions.toml`** (also indexed as its own manifest), SwiftPM, **CocoaPods**, Flutter `pubspec.yaml`. OS-only APIs (CryptoKit, Keystore without weak literals) may stay silent until source mentions an algorithm or classical constant.
-
-**Dependencies:** Discovery indexes manifests for npm (`package.json`), Go (`go.mod`), Cargo (`Cargo.toml`), PyPI (`requirements.txt`, `pyproject.toml`, `Pipfile`), Maven/Gradle, RubyGems, Composer, NuGet, SwiftPM, CocoaPods, and Pub. Findings match `policy/dependency-catalog.yaml` (classical JWT/crypto deps plus `native_pqc` stacks such as `@noble/post-quantum`, `cloudflare/circl`, `liboqs-python`, `rustls-post-quantum`) and name heuristics (`*jwt*`, `*jose*`, `*golang-jwt*`, `*liboqs*`, `*circl*`, …). `native_pqc` packages do not emit dependency violations.
-
-**AST:** after ripgrep, every inventoried source file with a tree-sitter grammar (TS/JS, Go, Rust, Python, Java, Kotlin, Swift, Objective-C, Dart, C/C++, C#, Ruby, PHP, shell, Vue, Svelte) is parsed; policy patterns match on call and string nodes (comments skipped). Vue/Svelte `<script>` blocks are parsed with the JS/TS grammar.
-
-**Public / private key material:** ripgrep hits PKCS#8/SPKI (`BEGIN PUBLIC KEY`), RSA/EC/DSA PEM, OpenSSH `.pub` / `authorized_keys`, plus a tree walk that parses PEM and `ssh-*` lines (`rsa-classical`, `ecdsa-ecdh-kex`, `asymmetric-pkcs8-pem`, `asymmetric-openssh-pub`, `tls-x509-classical-key`).
-
-## Performance
-
-Scan path is optimized for large monorepos without changing policy semantics:
-
-| Technique | Implementation |
-|-----------|----------------|
-| Parallel directory walk | `walkFilesParallel` — subtrees via `Promise.all` (config + key material) |
-| Bounded read / binary skip | First 512-byte probe + 2 MB cap (`readFileTextBounded`); ripgrep `--max-filesize 2M` |
-| Pattern matching | Bundled **ripgrep** with batched `-e` patterns (~96 per process), not one spawn per regex |
-| AST scope | tree-sitter on source files that already had a ripgrep hit (batched WASM child, live path per batch) |
-| Content hash cache | SHA-384 of file body → reuse parse hits for duplicate vendor trees (per scan) |
-| String interning | Hot paths/rule ids/paths deduped in-process |
-**Not yet** (roadmap): Tree-sitter incremental reparse, intraprocedural constant propagation, native Hyperscan/Aho-Corasick in-process (rg already multi-pattern), true mmap (Node uses bounded `read` instead).
-
-## Development
-
-```bash
-npm ci
-npm run build
-npm test
-```
-
-Dogfood YangYang monorepo (optional):
-
-```bash
-chmod +x examples/scan-yangyang.sh
-./examples/scan-yangyang.sh
-```
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project rules, and the pull request checklist.
 
 ## License
 
-MIT
+Apache License 2.0 — see [LICENSE](LICENSE).
