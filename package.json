@@ -29,6 +29,24 @@
     "node": ">=20"
   },
   "license": "Apache-2.0",
+  "keywords": [
+    "yangyang",
+    "pqc",
+    "post-quantum",
+    "quantum-safe",
+    "cbom",
+    "cryptography",
+    "crypto-inventory",
+    "security",
+    "compliance",
+    "tls",
+    "sarif",
+    "cyclonedx",
+    "scanner",
+    "nist",
+    "ml-kem",
+    "policy"
+  ],
   "dependencies": {
     "@vscode/ripgrep": "^1.18.0",
     "tree-sitter-wasms": "^0.1.13",
@@ -44,7 +62,7 @@
     "type": "git",
     "url": "git+https://github.com/YangYang-Research/yang-pqc.git"
   },
-  "homepage": "https://github.com/YangYang-Research/yang-pqc#readme",
+  "homepage": "https://yyng.icu",
   "bugs": {
     "url": "https://github.com/YangYang-Research/yang-pqc/issues"
   }
