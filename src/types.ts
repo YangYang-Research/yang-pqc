@@ -66,6 +66,8 @@ export interface ScanResult {
   schema_version: 1;
   tool: { name: string; version: string };
   scanned_at: string;
+  /** Wall-clock scan duration (discovery through post-process). */
+  duration_ms: number;
   root: string;
   policy_pack: string;
   summary: ScanSummary;
@@ -89,5 +91,7 @@ export interface ScanOptions {
   policyPack: string;
   /** Directory walk + ripgrep depth; default 10, CLI max 20 */
   maxDepth?: number;
+  /** Extra repo-relative globs (merged with built-in excludes). Repeatable on CLI. */
+  excludeGlobs?: string[];
   reporter?: ScanReporter;
 }

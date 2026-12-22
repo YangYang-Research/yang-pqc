@@ -22,6 +22,8 @@ import {
   runPolicyShow,
 } from "./cli/policy-cmd.js";
 import { scanUsage } from "./cli/scan-cmd.js";
+import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
+import { ypqcAutoReportPath } from "./cli/auto-report.js";
 import { printCliBanner } from "./cli/banner.js";
 import { rootUsage } from "./cli/root-usage.js";
 import {
@@ -34,9 +36,9 @@ import type { ScanResult } from "./types.js";
 function parseArgs(argv: string[]): {
   cmd: string;
   positional: string[];
-  flags: Map<string, string | boolean>;
+  flags: Map<string, CliFlagValue>;
 } {
-  const flags = new Map<string, string | boolean>();
+  const flags = new Map<string, CliFlagValue>();
   const positional: string[] = [];
   let cmd = "";
   for (let i = 0; i < argv.length; i++) {
@@ -47,10 +49,17 @@ function parseArgs(argv: string[]): {
       continue;
     }
     if (a.startsWith("--")) {
-      const key = a.slice(2);
+      const body = a.slice(2);
+      const eq = body.indexOf("=");
+      if (eq > 0) {
+        appendCliFlag(flags, body.slice(0, eq), body.slice(eq + 1));
+        continue;
+      }
+      const key = body;
       const next = argv[i + 1];
       if (next && !next.startsWith("-")) {
-        flags.set(key, next);
+        if (key === "exclude") appendCliFlag(flags, key, next);
+        else flags.set(key, next);
         i++;
       } else {
         flags.set(key, true);
@@ -67,6 +76,9 @@ function parseArgs(argv: string[]): {
       } else if (key === "f" && next) {
         flags.set("format", next);
         i++;
+      } else if (key === "e" && next) {
+        appendCliFlag(flags, "exclude", next);
+        i++;
       } else if (key === "h") {
         flags.set("help", true);
       }
@@ -79,7 +91,7 @@ function parseArgs(argv: string[]): {
   return { cmd, positional, flags };
 }
 
-function flagStr(flags: Map<string, string | boolean>, name: string): string | undefined {
+function flagStr(flags: Map<string, CliFlagValue>, name: string): string | undefined {
   const v = flags.get(name);
   return typeof v === "string" ? v : undefined;
 }
@@ -88,11 +100,11 @@ function wantsHelp(argv: string[]): boolean {
   return argv.includes("-h") || argv.includes("--help");
 }
 
-function resolvePolicyPack(flags: Map<string, string | boolean>): string {
+function resolvePolicyPack(flags: Map<string, CliFlagValue>): string {
   return flagStr(flags, "policy") ?? getDefaultPolicyPack();
 }
 
-function resolveScanMaxDepthFlag(flags: Map<string, string | boolean>): number | undefined {
+function resolveScanMaxDepthFlag(flags: Map<string, CliFlagValue>): number | undefined {
   try {
     return parseScanMaxDepth(flagStr(flags, "max-depth"));
   } catch {
@@ -270,10 +282,12 @@ async function main(): Promise<void> {
 
     printScanBanner({
       version: currentVersion(),
+      workingFolder: process.cwd(),
       root,
       policy,
     });
 
+    const excludeGlobs = collectExcludeGlobs(flags);
     const reporter = createScanReporter({ scanRoot: root });
     let result;
     try {
@@ -281,6 +295,7 @@ async function main(): Promise<void> {
         root,
         policyPack: policy,
         maxDepth,
+        excludeGlobs,
         reporter,
       });
     } catch (err) {
@@ -295,13 +310,15 @@ async function main(): Promise<void> {
         assertOutputExtension(out, format);
         const body = renderScanOutput(result, format);
         writeFileSync(resolve(out), body);
-        printScanResultHeading();
+        printScanResultHeading(reporter);
         console.log(`Wrote ${out}`);
       } else if (format) {
         process.stdout.write(renderScanOutput(result, format));
       } else {
-        printScanResultHeading();
-        printScanSummary(result);
+        const savedReportPath = ypqcAutoReportPath();
+        writeFileSync(savedReportPath, renderScanOutput(result, "json"));
+        printScanResultHeading(reporter);
+        printScanSummary(result, { savedReportPath });
       }
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));

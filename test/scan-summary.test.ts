@@ -14,6 +14,7 @@ const stubResult = (summary: ScanSummary): ScanResult => ({
   schema_version: 1,
   tool: { name: "yang-pqc", version: "0.0.0" },
   scanned_at: "2026-01-01T00:00:00.000Z",
+  duration_ms: 12_345,
   root: "/tmp",
   policy_pack: "yyng-default",
   summary,
@@ -61,4 +62,5 @@ test("formatScanSummary renders findings table not metric rollup", () => {
   assert.match(out, /foo\.ts:3/);
   assert.doesNotMatch(out, /Metric\s+Count/);
   assert.doesNotMatch(out, /Done —/);
+  assert.match(out, /12\.3s/);
 });

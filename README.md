@@ -79,6 +79,9 @@ npx @yangyangxresearch/yang-pqc update --yes
 | `-f` / `--format` | `json`, `md`, `cyclonedx`, `sarif` (stdout if no `-o`) |
 | `-o` / `--output` | Output filename (**requires `-f`**); extension must match format |
 | `--policy` | Pack id (`yyng-default` = full merge of every pack under `policy/packs/`) |
+| `-e` / `--exclude` | Extra repo-relative exclude (repeatable; `vendor`, `legacy/**`, comma-separated) — **adds** to built-in skips (`node_modules`, `dist`, …) |
+
+Console scan auto-writes a full JSON report to the working directory as `ypqc-YYYYMMDD-HHMMSS.json` and prints up to **60** table rows on a TTY (priority order).
 
 ## Policy
 
