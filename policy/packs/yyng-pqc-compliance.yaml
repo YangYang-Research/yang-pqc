@@ -488,3 +488,64 @@ rules:
     priority: P2
     severity: low
     policy_violations: [yyng.kem.mlkem768_default]
+  - id: android-jvm-crypto-weak
+    category: mac
+    patterns:
+      - "MessageDigest\\.getInstance\\(\\s*[\"']SHA-256"
+      - "MessageDigest\\.getInstance\\(\\s*[\"']SHA-1"
+      - "MessageDigest\\.getInstance\\(\\s*[\"']MD5"
+      - "Mac\\.getInstance\\(\\s*[\"']HmacSHA256"
+      - "Mac\\.getInstance\\(\\s*[\"']HmacSHA1"
+      - "Cipher\\.getInstance\\(\\s*[\"']RSA"
+      - "Cipher\\.getInstance\\(\\s*[\"'][^\"']*/CBC/"
+      - "Cipher\\.getInstance\\(\\s*[\"'][^\"']*/ECB/"
+      - "KeyProperties\\.KEY_ALGORITHM_RSA"
+      - "KeyProperties\\.KEY_ALGORITHM_EC"
+      - "Signature\\.getInstance\\(\\s*[\"']SHA256withRSA"
+      - "Signature\\.getInstance\\(\\s*[\"']SHA1withRSA"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [SHA-384, HMAC-SHA-384, AES-256-GCM, ML-DSA for asymmetric]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.mobile.android_jvm_crypto]
+  - id: ios-security-classical
+    category: asymmetric_sig
+    patterns:
+      - 'kSecAttrKeyTypeRSA'
+      - 'kSecAttrKeyTypeECSECPrimeRandom'
+      - '\\bkSecAttrKeyTypeEC\\b'
+      - 'SecKeyAlgorithm\\.rsaEncryptionPKCS1'
+      - 'SecKeyAlgorithm\\.ecdsaSignatureMessageX962SHA256'
+      - 'SecKeyAlgorithm\\.rsaSignatureMessagePKCS1v15SHA256'
+      - 'kCCAlgorithmAES128'
+      - '\\bCC_MD5\\b'
+      - '\\bCC_SHA1\\b'
+      - 'kCCDigestOptionSHA256'
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [CryptoKit PQC-capable APIs where available, AES-256-GCM, SHA-384, ML-DSA]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.mobile.ios_security_classical]
+  - id: mobile-swift-cryptokit-import
+    category: hash
+    patterns:
+      - 'import CryptoKit'
+      - 'import Security'
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Prefer platform PQ/hybrid TLS and asymmetric APIs for new work]
+    priority: P3
+    severity: info
+  - id: mobile-androidx-security
+    category: kdf
+    patterns:
+      - 'androidx\\.security\\.crypto'
+      - 'EncryptedSharedPreferences'
+      - 'MasterKey\\.Builder'
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: info

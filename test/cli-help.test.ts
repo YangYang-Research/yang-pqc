@@ -75,7 +75,7 @@ test("policy --list runs", () => {
     assert.equal(r.status, 0, r.stderr || r.stdout);
     assert.match(r.stdout, /\| id\s+\| rules \| default \|/);
     assert.match(r.stdout, /^\| yyng-default\s+\| \d+\s+\| x/m);
-    assert.match(r.stdout, /\| yyng-default\s+\| 88\s+\| x/);
+    assert.match(r.stdout, /\| yyng-default\s+\| 92\s+\| x/);
     assert.match(r.stdout, /cnsa-2\.0/);
     assert.doesNotMatch(r.stdout, /nist-ir8547\s+\| 2\s+\| x/);
   } finally {
