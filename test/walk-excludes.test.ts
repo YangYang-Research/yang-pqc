@@ -9,6 +9,7 @@ import { SKIP_DIR_NAMES } from "../src/scan/io.js";
 test("discovery skips test directory names", () => {
   const skippedDots = [
     "tests",
+    "Tests",
     "test",
     "__tests__",
     ".cursor",
@@ -35,6 +36,9 @@ test("buildScanInventory does not index files under tests folders", async () => 
   writeFileSync(join(dir, "app.ts"), "export const x = 1;\n");
   mkdirSync(join(dir, "tests"));
   writeFileSync(join(dir, "tests", "app.spec.ts"), 'const alg = "HS256";\n');
+  mkdirSync(join(dir, "Sources"), { recursive: true });
+  mkdirSync(join(dir, "Sources", "Tests"));
+  writeFileSync(join(dir, "Sources", "Tests", "Fixture.swift"), 'const alg = "HS256";\n');
   mkdirSync(join(dir, "__tests__"));
   writeFileSync(join(dir, "__tests__", "x.test.ts"), 'const alg = "HS256";\n');
   mkdirSync(join(dir, "test"));

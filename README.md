@@ -2,7 +2,7 @@
 
 Repository: [YangYang-Research/yang-pqc](https://github.com/YangYang-Research/yang-pqc)
 
-Post-quantum cryptography inventory (CBOM) scanner for application repos. Produces JSON, Markdown, CycloneDX 1.6, and SARIF 2.1; supports CI baseline gates for **new** findings only.
+Post-quantum cryptography inventory (CBOM) scanner for application repos. Produces JSON, Markdown, CycloneDX 1.6, and SARIF 2.1; supports CI snapshot gates for **new** findings only.
 
 ## Requirements
 
@@ -63,9 +63,9 @@ npx @yangyangxresearch/yang-pqc policy --show yyng-default
 npx @yangyangxresearch/yang-pqc policy --set-policy              # interactive menu (TTY)
 npx @yangyangxresearch/yang-pqc policy --set-policy yyng-pqc-compliance
 
-# Baseline (commit .pqc-baseline.json in the repo under scan)
-npx @yangyangxresearch/yang-pqc baseline create . -o .pqc-baseline.json
-npx @yangyangxresearch/yang-pqc verify . --baseline .pqc-baseline.json
+# Snapshot — freeze accepted findings (JSON stores `policy`; verify rescans with that pack)
+npx @yangyangxresearch/yang-pqc snapshot -c -p . --policy yyng-default -o .pqc-snapshot.json
+npx @yangyangxresearch/yang-pqc verify -p . -s .pqc-snapshot.json
 
 npx @yangyangxresearch/yang-pqc update --yes
 ```
@@ -92,7 +92,7 @@ YAML under [`policy/`](policy/): edit packs and `dependency-catalog.yaml` — do
 | Pack id | Standard / intent |
 |---------|-------------------|
 | `yyng-default` | Merges **all** other packs (`yyng-pqc-compliance` first, then A→Z) |
-| `yyng-pqc-compliance` | Yang product crypto baseline (JWT, TLS, PEM, PQC markers) |
+| `yyng-pqc-compliance` | Yang product crypto compliance rules (JWT, TLS, PEM, PQC markers) |
 | `nist-ir8547` | Light NIST IR 8547 overlay |
 | `nist-ir8547-full` | Broader IR 8547 transition (PK, TLS, hashes) |
 | `nsa-2026-urgent` | NSA urgent classical curves / EdDSA |

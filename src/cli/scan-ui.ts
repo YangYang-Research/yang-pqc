@@ -61,8 +61,15 @@ function bannerFrame(version: string): string[] {
 export function printScanBanner(opts: {
   version: string;
   workingFolder: string;
-  root: string;
+  /** Filesystem scan root; omit when `url` is set (URL-only `-u/--url`). */
+  root?: string;
+  /** Target URL(s) for URL-only `-u/--url` (replaces Path line). */
+  url?: string;
   policy: string;
+  /** GitHub remote when scanning with `-g/--git`. */
+  repo?: string;
+  /** Snapshot JSON when running `verify`. */
+  snapshot?: string;
 }): void {
   err();
   for (const line of bannerFrame(opts.version)) {
@@ -72,7 +79,10 @@ export function printScanBanner(opts: {
   err();
   err();
   err(`${BOLD}Working folder${RESET}  ${opts.workingFolder}`);
-  err(`${BOLD}Path${RESET}            ${opts.root}`);
+  if (opts.repo) err(`${BOLD}Repo${RESET}            ${opts.repo}`);
+  if (opts.url) err(`${BOLD}Url${RESET}             ${opts.url}`);
+  else if (opts.root !== undefined) err(`${BOLD}Path${RESET}            ${opts.root}`);
+  if (opts.snapshot) err(`${BOLD}Snapshot${RESET}        ${opts.snapshot}`);
   err(`${BOLD}Policy${RESET}          ${opts.policy}`);
   err();
 }
@@ -117,6 +127,58 @@ const SCAN_PHASE_FAILED: Record<string, string> = {
 
 const SCAN_PHASE_TOTAL = SCAN_PHASE_ORDER.length;
 
+export function buildDiscoverySteps(opts: {
+  git?: boolean;
+  walk?: boolean;
+  tls?: boolean;
+}): string[] {
+  const steps: string[] = [];
+  if (opts.git) steps.push("git-fetch");
+  if (opts.walk) steps.push("discovery");
+  if (opts.tls) steps.push("tls-connecting", "tls-connected");
+  return steps;
+}
+
+function discoveryStepPrefix(phaseId: string, discoverySteps: readonly string[]): string {
+  const i = discoverySteps.indexOf(phaseId);
+  if (i < 0) return "";
+  return `${DIM}[${i + 1}/${discoverySteps.length}]${RESET} `;
+}
+
+function discoveryPhaseActiveLabel(phaseId: string): string {
+  switch (phaseId) {
+    case "git-fetch":
+      return "Fetching GitHub repository...";
+    case "discovery":
+      return "Walking repository tree...";
+    case "tls-connecting":
+      return "Connecting...";
+    case "tls-connected":
+      return "Connected";
+    default:
+      return phaseId;
+  }
+}
+
+function discoveryPhaseDoneLabel(phaseId: string): string {
+  switch (phaseId) {
+    case "git-fetch":
+      return "Repository fetched";
+    case "discovery":
+      return "Walk complete";
+    case "tls-connecting":
+      return "Connected";
+    case "tls-connected":
+      return "Protocol & Cipher";
+    default:
+      return "Complete";
+  }
+}
+
+function isDiscoveryPhase(phaseId: string, discoverySteps: readonly string[]): boolean {
+  return discoverySteps.includes(phaseId);
+}
+
 const POST_PROCESS_PHASE = "post-process";
 
 function scanPhaseActiveLabel(phaseId: string): string {
@@ -148,8 +210,16 @@ function clipScanPath(fullPath: string, maxWidth: number): string {
   return `${t.slice(0, head)}…${t.slice(-tail)}`;
 }
 
-export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
-  const scanRoot = resolve(opts.scanRoot);
+export function createScanReporter(opts: {
+  scanRoot: string;
+  /** Ordered Discovery phases (git fetch, walk, TLS connect, …). */
+  discoverySteps?: readonly string[];
+}): ScanReporter {
+  let scanRoot = resolve(opts.scanRoot);
+  const discoverySteps =
+    opts.discoverySteps && opts.discoverySteps.length > 0
+      ? opts.discoverySteps
+      : buildDiscoverySteps({ walk: true });
   const timings = new Map<string, number>();
   let progressActive = false;
   let lastProgressPath = "";
@@ -212,9 +282,14 @@ export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
       this.clearProgress();
       timings.set(phaseId, Date.now());
 
-      if (phaseId === "discovery") {
+      if (isDiscoveryPhase(phaseId, discoverySteps)) {
         openDiscoverySection();
-        err(`${SECTION_INDENT}${GREEN}[→]${RESET} Walking...`);
+        // tls-connected: session already up after probe — show one ✓ Connected, not [→] Connected
+        if (phaseId === "tls-connected") return;
+        const step = discoveryStepPrefix(phaseId, discoverySteps);
+        err(
+          `${SECTION_INDENT}${step}${GREEN}[→]${RESET} ${discoveryPhaseActiveLabel(phaseId)}`,
+        );
         return;
       }
 
@@ -235,11 +310,18 @@ export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
       const t0 = timings.get(phaseId);
       const ms = t0 != null ? `${DIM} (${Date.now() - t0}ms)${RESET}` : "";
 
-      if (phaseId === "discovery") {
-        const unit = `${findingCount} file${findingCount === 1 ? "" : "s"}`;
+      if (isDiscoveryPhase(phaseId, discoverySteps)) {
+        const step = discoveryStepPrefix(phaseId, discoverySteps);
         const extra = detail ? ` ${DIM}(${detail})${RESET}` : "";
+        if (phaseId === "discovery") {
+          const unit = `${findingCount} file${findingCount === 1 ? "" : "s"}`;
+          err(
+            `${SECTION_INDENT}${step}${GREEN}[✓]${RESET} ${discoveryPhaseDoneLabel(phaseId)} ${DIM}— ${unit}${RESET}${extra}${ms}`,
+          );
+          return;
+        }
         err(
-          `${SECTION_INDENT}${GREEN}[✓]${RESET} Walk complete ${DIM}— ${unit}${RESET}${extra}${ms}`,
+          `${SECTION_INDENT}${step}${GREEN}[✓]${RESET} ${discoveryPhaseDoneLabel(phaseId)}${extra}${ms}`,
         );
         return;
       }
@@ -266,8 +348,17 @@ export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
       this.clearProgress();
       const tail = message ? ` ${DIM}— ${message}${RESET}` : "";
 
-      if (phaseId === "discovery") {
-        err(`${SECTION_INDENT}${RED}[✗]${RESET} Walk failed${tail}`);
+      if (isDiscoveryPhase(phaseId, discoverySteps)) {
+        const step = discoveryStepPrefix(phaseId, discoverySteps);
+        const fail =
+          phaseId === "git-fetch"
+            ? "Repository fetch failed"
+            : phaseId === "discovery"
+              ? "Walk failed"
+              : phaseId === "tls-connecting"
+                ? "Connection failed"
+                : "TLS session failed";
+        err(`${SECTION_INDENT}${step}${RED}[✗]${RESET} ${fail}${tail}`);
         return;
       }
 
@@ -317,6 +408,10 @@ export function createScanReporter(opts: { scanRoot: string }): ScanReporter {
     note(message) {
       this.clearProgress();
       err(`${SECTION_INDENT}${DIM}[·]${RESET} ${message}`);
+    },
+    setScanRoot(next: string) {
+      scanRoot = resolve(next);
+      lastProgressPath = "";
     },
   };
 }

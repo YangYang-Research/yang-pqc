@@ -14,7 +14,12 @@ import { buildScanInventory } from "./inventory.js";
 import { resolveScanMaxDepth } from "./depth.js";
 import { resetInternPool } from "./intern.js";
 import { bindReporterProgress } from "./progress.js";
-import { scanTlsUrls } from "./tls-url.js";
+import {
+  findingsFromTlsProbes,
+  probeTlsUrls,
+  tlsProbeSummary,
+} from "./tls-url.js";
+import { materializeGitScanRoot } from "./git-clone.js";
 
 function toolVersion(): string {
   try {
@@ -87,13 +92,25 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   resetInternPool();
   const contentCache = new ScanContentCache();
   const store = new ScanFileStore();
-  const root = resolve(opts.root);
+  let root = resolve(opts.root);
   const maxDepth = resolveScanMaxDepth(opts.maxDepth);
   const { packId, rules } = loadPolicyPack(opts.policyPack);
   const findings: CbomFinding[] = [];
   const r = opts.reporter;
   const onPath = bindReporterProgress(r);
   const scanFs = opts.filesystemScan !== false;
+
+  if (scanFs && opts.gitSource) {
+    root = resolve(
+      await withScanPhase(
+        r,
+        "git-fetch",
+        () => materializeGitScanRoot(opts.gitSource!),
+        (checkout) => ({ count: 1, detail: checkout }),
+      ),
+    );
+    r?.setScanRoot?.(root);
+  }
 
   if (scanFs) {
     const inventory = await withScanPhase(
@@ -150,11 +167,26 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   }
 
   if (opts.tlsUrls?.length) {
+    const probed = await withScanPhase(
+      r,
+      "tls-connecting",
+      () => probeTlsUrls(opts.tlsUrls!),
+      (rows) => ({
+        count: rows.length,
+        detail: rows.map((row) => row.display).join("; "),
+      }),
+    );
+    await withScanPhase(
+      r,
+      "tls-connected",
+      async () => probed,
+      (rows) => ({ count: rows.length, detail: tlsProbeSummary(rows) }),
+    );
     const tls = await withScanPhase(
       r,
       "tls-endpoint",
-      () => scanTlsUrls(opts.tlsUrls!, rules),
-      (hits) => ({ count: hits.length, detail: `${opts.tlsUrls!.length} url(s)` }),
+      async () => findingsFromTlsProbes(probed, rules),
+      (hits) => ({ count: hits.length }),
     );
     findings.push(...tls);
   }

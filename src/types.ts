@@ -74,7 +74,15 @@ export interface ScanResult {
   findings: CbomFinding[];
 }
 
-export type InventoryBaseline = Record<string, Record<string, number>>;
+/** Per-file fingerprint counts inside a snapshot file. */
+export type InventorySnapshotCounts = Record<string, Record<string, number>>;
+
+/** On-disk snapshot (`snapshot -c`); `verify` reads `policy` and rescans with that pack. */
+export interface InventorySnapshotFile {
+  version: 1;
+  policy: string;
+  counts: InventorySnapshotCounts;
+}
 
 export interface ScanReporter {
   phase(name: string, detail?: string): void;
@@ -84,6 +92,8 @@ export interface ScanReporter {
   progress(relativePath: string): void;
   clearProgress(): void;
   note(message: string): void;
+  /** After `-g` fetch, repoint walk/scan progress at the checkout. */
+  setScanRoot?(root: string): void;
 }
 
 export interface ScanOptions {
@@ -97,5 +107,7 @@ export interface ScanOptions {
   tlsUrls?: string[];
   /** When false, skip repo discovery and file scanners (URL-only mode). */
   filesystemScan?: boolean;
+  /** GitHub `-g/--git` source; fetched in Discovery before walk. */
+  gitSource?: string;
   reporter?: ScanReporter;
 }

@@ -5,7 +5,8 @@ export function scanUsage(): void {
   yang-pqc scan [options]
 
 Required (one of):
-  --path, -p <path>     Path to scan
+  -p, --path <path>     Path to scan
+  -g, --git <github>    GitHub org/repo or URL (#branch); gh archive, else public zip
   -u, --url <url>       Live TLS probe (repeatable; https host or full URL)
 
 Options:
