@@ -29,8 +29,9 @@ import { verifyUsage } from "./cli/verify-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
 import { collectScanUrls } from "./cli/url-flags.js";
 import {
-  ensureYangPqcResultDir,
+  ensureYangPqcWorkspace,
   GIT_SCAN_BANNER_PATH,
+  WORKSPACE_BANNER_PATH,
   ypqcAutoReportPath,
 } from "./cli/auto-report.js";
 import { printCliBanner } from "./cli/banner.js";
@@ -247,7 +248,7 @@ async function main(): Promise<void> {
 
     printScanBanner({
       version: currentVersion(),
-      workingFolder: process.cwd(),
+      workingFolder: WORKSPACE_BANNER_PATH,
       root,
       policy,
     });
@@ -289,7 +290,7 @@ async function main(): Promise<void> {
 
     printScanBanner({
       version: currentVersion(),
-      workingFolder: process.cwd(),
+      workingFolder: WORKSPACE_BANNER_PATH,
       root,
       snapshot: snapshotResolved,
       policy: snapshot.policy,
@@ -358,12 +359,12 @@ async function main(): Promise<void> {
     const root = resolve(scanPath ?? process.cwd());
     const filesystemScan = Boolean(scanPath || gitSource);
     const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
-    if (gitSource) ensureYangPqcResultDir();
+    if (gitSource) ensureYangPqcWorkspace();
 
     const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
     printScanBanner({
       version: currentVersion(),
-      workingFolder: process.cwd(),
+      workingFolder: WORKSPACE_BANNER_PATH,
       ...(urlOnlyTls
         ? { url: tlsUrls.join(", ") }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
@@ -409,7 +410,7 @@ async function main(): Promise<void> {
       } else if (format) {
         process.stdout.write(renderScanOutput(result, format));
       } else {
-        ensureYangPqcResultDir();
+        ensureYangPqcWorkspace();
         const savedReportPath = ypqcAutoReportPath();
         writeFileSync(savedReportPath, renderScanOutput(result, "json"));
         printScanResultHeading(reporter);

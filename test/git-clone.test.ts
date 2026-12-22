@@ -22,9 +22,9 @@ test("parseGithubSlug reads https and git@ github remotes", () => {
   assert.equal(parseGithubSlug("https://gitlab.com/o/r.git"), null);
 });
 
-test("plannedGitCheckoutPath is under yang-pqc-result/git-cache", () => {
+test("plannedGitCheckoutPath is under yang-pqc-workspace/git-cache", () => {
   const p = plannedGitCheckoutPath("o/r", "/tmp/wd");
-  assert.match(p, /\/yang-pqc-result\/git-cache\/[a-f0-9]{16}$/);
+  assert.match(p, /\/yang-pqc-workspace\/git-cache\/[a-f0-9]{16}$/);
 });
 
 test("parseGitScanSource rejects invalid input", () => {
