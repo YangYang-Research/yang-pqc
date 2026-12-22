@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { resolve } from "node:path";
 import { isWithinScanRoot, toRelativeUnderScanRoot } from "./scan-root.js";
 import type { PolicyRule } from "../types.js";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { CbomFinding } from "../types.js";
 import { ripgrepExecutable } from "./rg-path.js";
@@ -35,7 +36,7 @@ function buildFinding(
   });
   const severity =
     rule.post_quantum === "ok" && rule.severity === "info" ? "info" : rule.severity;
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "code",
     rule_id: ruleId,
@@ -49,7 +50,7 @@ function buildFinding(
     priority: rule.priority,
     severity,
     fingerprint: fp,
-  };
+  });
 }
 
 function rgArgs(chunk: PatternEntry[], codeFiles: string[]): string[] {

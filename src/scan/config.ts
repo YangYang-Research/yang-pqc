@@ -1,6 +1,7 @@
 import { relative } from "node:path";
 import { loadPolicyPack } from "../policy/load.js";
 import type { CbomFinding, PolicyRule } from "../types.js";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { ScanInventory } from "./inventory.js";
 import type { ScanFileStore } from "./file-store.js";
@@ -82,7 +83,7 @@ export function scanConfigAtFile(
       location: { path: rel, line: h.line },
       match: h.match,
     });
-    return {
+    return openFinding({
       id: findingId(fp),
       source: "config" as const,
       rule_id: ruleId,
@@ -96,7 +97,7 @@ export function scanConfigAtFile(
       priority: h.priority,
       severity: h.severity,
       fingerprint: fp,
-    };
+    });
   });
 }
 

@@ -7,6 +7,14 @@ export type FindingSource = "code" | "dependency" | "config" | "cert";
 export type Priority = "P1" | "P2" | "P3";
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
+/** Finding workflow state in CBOM JSON / Studio (scan export defaults to `open`). */
+export type FindingWorkflowStatus =
+  | "open"
+  | "in_progress"
+  | "resolved"
+  | "accepted_risk"
+  | "false_positive";
+
 export interface PolicyRule {
   id: string;
   category: string;
@@ -53,6 +61,8 @@ export interface CbomFinding {
   pqc_posture?: string;
   confidence?: "catalog" | "heuristic";
   fingerprint: string;
+  /** Set to `open` at scan time; updated in Yang Studio after CBOM upload. */
+  status: FindingWorkflowStatus;
 }
 
 export interface ScanSummary {

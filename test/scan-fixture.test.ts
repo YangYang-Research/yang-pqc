@@ -11,6 +11,9 @@ const fixtureRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../fixture
 test("fixture scan finds HS256 and deps", async () => {
   const result = await runScan({ root: fixtureRoot, policyPack: "yyng-default" });
   assert.ok(result.findings.length > 0);
+  for (const f of result.findings) {
+    assert.equal(f.status, "open", `finding ${f.id} missing open status`);
+  }
   assert.ok(result.findings.some((x) => x.rule_id.includes("jwt") || x.algorithm?.includes("HS256")));
   assert.ok(result.findings.some((x) => x.source === "dependency"));
   assert.ok(

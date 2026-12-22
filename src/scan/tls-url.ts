@@ -1,5 +1,6 @@
 import { connect } from "node:tls";
 import type { CbomFinding, PolicyRule } from "../types.js";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import { buildPatternIndex, rulesMatchingLine } from "./pattern-index.js";
 import { internString } from "./intern.js";
@@ -110,7 +111,7 @@ function findingFromRule(
     location: { path, line },
     match,
   });
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "cert",
     rule_id: ruleId,
@@ -125,7 +126,7 @@ function findingFromRule(
     severity: rule.severity,
     notes: "live TLS probe",
     fingerprint: fp,
-  };
+  });
 }
 
 export function findingsFromTlsProbe(
@@ -176,22 +177,24 @@ export function findingsFromTlsProbe(
         location: { path, line: null },
         match: alg,
       });
-      out.push({
-        id: findingId(fp),
-        source: "cert",
-        rule_id: ruleId,
-        algorithm: internString(alg),
-        role: internString("tls"),
-        location: { path, line: null, snippet: probe.certSubject.slice(0, 200) },
-        post_quantum_impact: rule.post_quantum,
-        nist_status: rule.nist_status,
-        policy_violations: rule.policy_violations ?? [],
-        recommended: rule.recommend,
-        priority: rule.priority,
-        severity: rule.severity,
-        notes: "live TLS probe",
-        fingerprint: fp,
-      });
+      out.push(
+        openFinding({
+          id: findingId(fp),
+          source: "cert",
+          rule_id: ruleId,
+          algorithm: internString(alg),
+          role: internString("tls"),
+          location: { path, line: null, snippet: probe.certSubject.slice(0, 200) },
+          post_quantum_impact: rule.post_quantum,
+          nist_status: rule.nist_status,
+          policy_violations: rule.policy_violations ?? [],
+          recommended: rule.recommend,
+          priority: rule.priority,
+          severity: rule.severity,
+          notes: "live TLS probe",
+          fingerprint: fp,
+        }),
+      );
     }
   }
   return out;

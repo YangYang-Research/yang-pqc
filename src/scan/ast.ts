@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Language, Parser, type Node as TsNode } from "web-tree-sitter";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { CbomFinding, PolicyRule } from "../types.js";
 import { grammarIdForFileName, wasmFileForGrammar } from "./ast-grammars.js";
@@ -137,7 +138,7 @@ function findingFromAst(
     location: { path: rel, line },
     match,
   });
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "code",
     rule_id: ruleId,
@@ -151,7 +152,7 @@ function findingFromAst(
     priority: rule.priority,
     severity: rule.severity,
     fingerprint: fp,
-  };
+  });
 }
 
 function scanTree(

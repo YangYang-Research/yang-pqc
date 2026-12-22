@@ -1,5 +1,6 @@
 import { relative } from "node:path";
 import type { Node as TsNode } from "web-tree-sitter";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { CbomFinding } from "../types.js";
 import { internString } from "./intern.js";
@@ -84,7 +85,7 @@ function findingFromJvmCall(
     location: { path: rel, line },
     match,
   });
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "code",
     rule_id: ruleId,
@@ -101,7 +102,7 @@ function findingFromJvmCall(
     severity: "high",
     fingerprint: fp,
     notes: internString("dynamic_algorithm"),
-  };
+  });
 }
 
 /** Kotlin/Java: flag `Cipher|MessageDigest|Mac|Signature.getInstance` (incl. non-literal args). */

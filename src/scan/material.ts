@@ -2,6 +2,7 @@ import { createPrivateKey, createPublicKey, X509Certificate } from "node:crypto"
 import { relative } from "node:path";
 import { loadPolicyPack } from "../policy/load.js";
 import type { CbomFinding, PolicyRule } from "../types.js";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import type { ScanInventory } from "./inventory.js";
 import type { ScanFileStore } from "./file-store.js";
@@ -46,7 +47,7 @@ function hitToFinding(
     location: { path: rel, line: h.line },
     match: h.match,
   });
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "cert",
     rule_id: ruleId,
@@ -61,7 +62,7 @@ function hitToFinding(
     severity: h.severity ?? rule?.severity ?? "high",
     notes: h.notes,
     fingerprint: fp,
-  };
+  });
 }
 
 function pushHit(

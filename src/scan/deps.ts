@@ -1,6 +1,7 @@
 import { basename, dirname, join, relative } from "node:path";
 import { loadDependencyCatalog } from "../policy/load.js";
 import type { CbomFinding, PostQuantumImpact, Priority } from "../types.js";
+import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import { collectNpmDeps, hasNpmLockInWorkspace } from "./deps/npm.js";
 import { collectGoDeps } from "./deps/go.js";
@@ -141,7 +142,7 @@ function missingLockFinding(relPackageJson: string): CbomFinding {
     location: { path: relPackageJson, line: null },
     package: { ecosystem: "npm", name: "(lock)", version: "0", scope: "direct" },
   });
-  return {
+  return openFinding({
     id: findingId(fp),
     source: "dependency",
     rule_id,
@@ -154,7 +155,7 @@ function missingLockFinding(relPackageJson: string): CbomFinding {
     severity: "medium",
     notes: "lock_missing",
     fingerprint: fp,
-  };
+  });
 }
 
 function depToFindings(
@@ -215,7 +216,7 @@ function depToFindings(
   const priority = (entry?.priority ?? pattern?.priority ?? "P2") as Priority;
 
   return [
-    {
+    openFinding({
       id: findingId(fp),
       source: "dependency",
       rule_id,
@@ -234,6 +235,6 @@ function depToFindings(
       pqc_posture: posture,
       confidence,
       fingerprint: fp,
-    },
+    }),
   ];
 }
