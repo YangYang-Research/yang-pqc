@@ -2,7 +2,7 @@
 
 See what cryptography your application actually uses — in code, configuration, dependencies, and on the wire — and how it lines up with post-quantum and compliance expectations.
 
-[![ci](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml) [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![ci](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@yangyangxresearch/yang-pqc.svg)](https://www.npmjs.com/package/@yangyangxresearch/yang-pqc) [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 ---
 
