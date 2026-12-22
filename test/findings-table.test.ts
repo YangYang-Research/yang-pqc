@@ -41,6 +41,15 @@ test("formatFindingsTable sorts P1 before P2", () => {
   assert.match(lines[1]!, /P2/);
 });
 
+test("formatFindingsTable omits Package column when requested", () => {
+  const out = formatFindingsTable([stubFinding()], {
+    scanRoot: "/repo",
+    includePackageColumn: false,
+  }).text;
+  assert.doesNotMatch(out, /Package/);
+  assert.match(out, /Recommended/);
+});
+
 test("formatFindingsTable truncates with maxRows", () => {
   const rows = Array.from({ length: 5 }, (_, i) =>
     stubFinding({ location: { path: `f${i}.ts`, line: 1 } }),

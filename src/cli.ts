@@ -23,7 +23,8 @@ import {
 } from "./cli/policy-cmd.js";
 import { scanUsage } from "./cli/scan-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
-import { ypqcAutoReportPath } from "./cli/auto-report.js";
+import { collectScanUrls } from "./cli/url-flags.js";
+import { ensureYangPqcResultDir, ypqcAutoReportPath } from "./cli/auto-report.js";
 import { printCliBanner } from "./cli/banner.js";
 import { rootUsage } from "./cli/root-usage.js";
 import {
@@ -58,7 +59,7 @@ function parseArgs(argv: string[]): {
       const key = body;
       const next = argv[i + 1];
       if (next && !next.startsWith("-")) {
-        if (key === "exclude") appendCliFlag(flags, key, next);
+        if (key === "exclude" || key === "url") appendCliFlag(flags, key, next);
         else flags.set(key, next);
         i++;
       } else {
@@ -78,6 +79,9 @@ function parseArgs(argv: string[]): {
         i++;
       } else if (key === "e" && next) {
         appendCliFlag(flags, "exclude", next);
+        i++;
+      } else if (key === "u" && next) {
+        appendCliFlag(flags, "url", next);
         i++;
       } else if (key === "h") {
         flags.set("help", true);
@@ -254,11 +258,13 @@ async function main(): Promise<void> {
       return;
     }
     const scanPath = flagStr(flags, "path");
-    if (!scanPath) {
+    const tlsUrls = collectScanUrls(flags);
+    if (!scanPath && tlsUrls.length === 0) {
       scanUsage();
       return;
     }
-    const root = resolve(scanPath);
+    const root = resolve(scanPath ?? process.cwd());
+    const filesystemScan = Boolean(scanPath);
     const policy = resolvePolicyPack(flags);
     const formatRaw = flagStr(flags, "format") ?? flagStr(flags, "f");
     const format = formatRaw ? parseScanFormat(formatRaw) : undefined;
@@ -296,6 +302,8 @@ async function main(): Promise<void> {
         policyPack: policy,
         maxDepth,
         excludeGlobs,
+        tlsUrls: tlsUrls.length ? tlsUrls : undefined,
+        filesystemScan,
         reporter,
       });
     } catch (err) {
@@ -315,10 +323,15 @@ async function main(): Promise<void> {
       } else if (format) {
         process.stdout.write(renderScanOutput(result, format));
       } else {
+        ensureYangPqcResultDir();
         const savedReportPath = ypqcAutoReportPath();
         writeFileSync(savedReportPath, renderScanOutput(result, "json"));
         printScanResultHeading(reporter);
-        printScanSummary(result, { savedReportPath });
+        const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
+        printScanSummary(result, {
+          savedReportPath,
+          includePackageColumn: urlOnlyTls ? false : undefined,
+        });
       }
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));

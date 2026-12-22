@@ -93,5 +93,9 @@ export interface ScanOptions {
   maxDepth?: number;
   /** Extra repo-relative globs (merged with built-in excludes). Repeatable on CLI. */
   excludeGlobs?: string[];
+  /** Live HTTPS/TLS endpoints to probe (policy tls rules). */
+  tlsUrls?: string[];
+  /** When false, skip repo discovery and file scanners (URL-only mode). */
+  filesystemScan?: boolean;
   reporter?: ScanReporter;
 }

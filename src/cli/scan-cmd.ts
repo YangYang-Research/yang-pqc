@@ -4,8 +4,9 @@ export function scanUsage(): void {
   console.log(`${formatCliBannerBlock("scan")}Usage:
   yang-pqc scan [options]
 
-Required:
+Required (one of):
   --path, -p <path>     Path to scan
+  -u, --url <url>       Live TLS probe (repeatable; https host or full URL)
 
 Options:
   --policy <pack>       Policy pack id (else user default from policy --set-policy)

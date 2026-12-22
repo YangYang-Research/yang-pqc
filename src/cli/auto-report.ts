@@ -1,11 +1,25 @@
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+
+export const YANG_PQC_RESULT_DIR = "yang-pqc-result";
 
 function stampForFilename(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-/** `ypqc-YYYYMMDD-HHMMSS.json` in the process working directory. */
+export function yangPqcResultDir(cwd = process.cwd()): string {
+  return join(cwd, YANG_PQC_RESULT_DIR);
+}
+
+/** Ensure `yang-pqc-result/` exists under cwd; returns that directory path. */
+export function ensureYangPqcResultDir(cwd = process.cwd()): string {
+  const dir = yangPqcResultDir(cwd);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+/** `yang-pqc-result/ypqc-YYYYMMDD-HHMMSS.json` under the process working directory. */
 export function ypqcAutoReportPath(at = new Date(), cwd = process.cwd()): string {
-  return join(cwd, `ypqc-${stampForFilename(at)}.json`);
+  return join(yangPqcResultDir(cwd), `ypqc-${stampForFilename(at)}.json`);
 }
