@@ -83,6 +83,7 @@ const SCAN_PHASE_ORDER = [
   "ast",
   "key-material",
   "dependencies",
+  "tls-endpoint",
 ] as const;
 
 /** In-progress line (`[→]`). */
@@ -92,6 +93,7 @@ const SCAN_PHASE_ACTIVE: Record<string, string> = {
   ast: "AST scanning",
   "key-material": "Key material scanning",
   dependencies: "Dependency scanning",
+  "tls-endpoint": "TLS endpoint probing",
 };
 
 /** Success line (`[✓]`). */
@@ -101,6 +103,7 @@ const SCAN_PHASE_COMPLETE: Record<string, string> = {
   ast: "AST scan complete",
   "key-material": "Key material scan complete",
   dependencies: "Dependency scan complete",
+  "tls-endpoint": "TLS endpoint probe complete",
 };
 
 const SCAN_PHASE_FAILED: Record<string, string> = {
@@ -109,6 +112,7 @@ const SCAN_PHASE_FAILED: Record<string, string> = {
   ast: "AST scan failed",
   "key-material": "Key material scan failed",
   dependencies: "Dependency scan failed",
+  "tls-endpoint": "TLS endpoint probe failed",
 };
 
 const SCAN_PHASE_TOTAL = SCAN_PHASE_ORDER.length;
@@ -378,7 +382,11 @@ function formatScanResultHeadline(summary: ScanSummary, durationMs?: number): st
 
 export function formatScanSummary(
   result: ScanResult,
-  opts?: { savedReportPath?: string; extraWrote?: string[] },
+  opts?: {
+    savedReportPath?: string;
+    extraWrote?: string[];
+    includePackageColumn?: boolean;
+  },
 ): string {
   const s = result.summary;
   const headline = formatScanResultHeadline(s, result.duration_ms);
@@ -386,6 +394,7 @@ export function formatScanSummary(
     scanRoot: result.root,
     indent: SECTION_INDENT,
     maxRows: defaultFindingsTableMaxRows(),
+    includePackageColumn: opts?.includePackageColumn,
   });
   const lines = [headline, "", table.text];
   if (table.omitted > 0) {
@@ -409,7 +418,11 @@ export function formatScanSummary(
 
 export function printScanSummary(
   result: ScanResult,
-  opts?: { savedReportPath?: string; extraWrote?: string[] },
+  opts?: {
+    savedReportPath?: string;
+    extraWrote?: string[];
+    includePackageColumn?: boolean;
+  },
 ): void {
   for (const line of formatScanSummary(result, opts).split("\n")) {
     err(line);

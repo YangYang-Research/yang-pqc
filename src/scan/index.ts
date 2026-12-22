@@ -14,6 +14,7 @@ import { buildScanInventory } from "./inventory.js";
 import { resolveScanMaxDepth } from "./depth.js";
 import { resetInternPool } from "./intern.js";
 import { bindReporterProgress } from "./progress.js";
+import { scanTlsUrls } from "./tls-url.js";
 
 function toolVersion(): string {
   try {
@@ -92,58 +93,71 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   const findings: CbomFinding[] = [];
   const r = opts.reporter;
   const onPath = bindReporterProgress(r);
+  const scanFs = opts.filesystemScan !== false;
 
-  const inventory = await withScanPhase(
-    r,
-    "discovery",
-    () => buildScanInventory(root, maxDepth, onPath, opts.excludeGlobs ?? []),
-    (inv) => ({
-      count: inv.files.length,
-      detail: `code ${inv.codePaths.length}, config ${inv.configPaths.length}, keys ${inv.keyPaths.length}, dependency ${inv.depManifestPaths.length}, ast ${astSupportedCodeCount(inv.codePaths)}`,
-    }),
-  );
+  if (scanFs) {
+    const inventory = await withScanPhase(
+      r,
+      "discovery",
+      () => buildScanInventory(root, maxDepth, onPath, opts.excludeGlobs ?? []),
+      (inv) => ({
+        count: inv.files.length,
+        detail: `code ${inv.codePaths.length}, config ${inv.configPaths.length}, keys ${inv.keyPaths.length}, dependency ${inv.depManifestPaths.length}, ast ${astSupportedCodeCount(inv.codePaths)}`,
+      }),
+    );
 
-  const rg = await withScanPhase(
-    r,
-    "source-code",
-    () => scanWithRipgrep(root, rules, inventory.codePaths, { onPath }),
-    (hits) => ({ count: hits.length }),
-  );
-  findings.push(...rg);
+    const rg = await withScanPhase(
+      r,
+      "source-code",
+      () => scanWithRipgrep(root, rules, inventory.codePaths, { onPath }),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...rg);
 
-  const cfg = await withScanPhase(
-    r,
-    "config",
-    () => scanConfigFiles(inventory, packId, store, contentCache, onPath),
-    (hits) => ({ count: hits.length }),
-  );
-  findings.push(...cfg);
+    const cfg = await withScanPhase(
+      r,
+      "config",
+      () => scanConfigFiles(inventory, packId, store, contentCache, onPath),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...cfg);
 
-  const rgCodePaths = new Set(rg.map((f) => f.location.path));
-  const ast = await withScanPhase(
-    r,
-    "ast",
-    () =>
-      scanAst(inventory, rules, store, onPath, { codePathsWithRgHits: rgCodePaths }),
-    (hits) => ({ count: hits.length }),
-  );
-  findings.push(...ast);
+    const rgCodePaths = new Set(rg.map((f) => f.location.path));
+    const ast = await withScanPhase(
+      r,
+      "ast",
+      () =>
+        scanAst(inventory, rules, store, onPath, { codePathsWithRgHits: rgCodePaths }),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...ast);
 
-  const material = await withScanPhase(
-    r,
-    "key-material",
-    () => scanKeyMaterial(inventory, packId, store, contentCache, onPath),
-    (hits) => ({ count: hits.length }),
-  );
-  findings.push(...material);
+    const material = await withScanPhase(
+      r,
+      "key-material",
+      () => scanKeyMaterial(inventory, packId, store, contentCache, onPath),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...material);
 
-  const deps = await withScanPhase(
-    r,
-    "dependencies",
-    () => scanDependencies(inventory, onPath, store),
-    (hits) => ({ count: hits.length }),
-  );
-  findings.push(...deps);
+    const deps = await withScanPhase(
+      r,
+      "dependencies",
+      () => scanDependencies(inventory, onPath, store),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...deps);
+  }
+
+  if (opts.tlsUrls?.length) {
+    const tls = await withScanPhase(
+      r,
+      "tls-endpoint",
+      () => scanTlsUrls(opts.tlsUrls!, rules),
+      (hits) => ({ count: hits.length, detail: `${opts.tlsUrls!.length} url(s)` }),
+    );
+    findings.push(...tls);
+  }
 
   const merged = await withScanPhase(
     r,

@@ -59,16 +59,21 @@ function packageCell(finding: CbomFinding): string {
   return `${p.name}@${p.version}`;
 }
 
-function rowCells(finding: CbomFinding, scanRoot: string): string[] {
-  return [
+function rowCells(
+  finding: CbomFinding,
+  scanRoot: string,
+  includePackage: boolean,
+): string[] {
+  const cells = [
     finding.priority,
     finding.severity,
     locationCell(finding, scanRoot),
     finding.algorithm ?? "",
     finding.policy_violations.join("; "),
     finding.recommended.join("; "),
-    packageCell(finding),
   ];
+  if (includePackage) cells.push(packageCell(finding));
+  return cells;
 }
 
 function sortFindings(findings: CbomFinding[]): CbomFinding[] {
@@ -84,26 +89,35 @@ function sortFindings(findings: CbomFinding[]): CbomFinding[] {
   });
 }
 
-const HEADERS = [
+const BASE_HEADERS = [
   "Priority",
   "Severity",
   "Location",
   "Algorithm",
   "Violations",
   "Recommended",
-  "Package",
 ] as const;
 
-const COL_MAX = [8, 8, 64, 24, 40, 48, 28];
+const BASE_COL_MAX = [8, 8, 64, 24, 40, 48];
 
-function columnWidths(rows: string[][]): number[] {
-  return HEADERS.map((h, i) => {
+function tableHeaders(includePackage: boolean): readonly string[] {
+  return includePackage ? [...BASE_HEADERS, "Package"] : BASE_HEADERS;
+}
+
+function columnWidths(headers: readonly string[], rows: string[][]): number[] {
+  const colMax =
+    headers.length > BASE_HEADERS.length ? [...BASE_COL_MAX, 28] : [...BASE_COL_MAX];
+  return headers.map((h, i) => {
     let w = h.length;
     for (const row of rows) {
       w = Math.max(w, row[i]?.length ?? 0);
     }
-    return Math.min(COL_MAX[i] ?? 48, w);
+    return Math.min(colMax[i] ?? 48, w);
   });
+}
+
+function includePackageCol(includePackage?: boolean): boolean {
+  return includePackage !== false;
 }
 
 const SEVERITY_COL = 1;
@@ -131,7 +145,13 @@ export interface FindingsTableFormatResult {
 
 export function formatFindingsTable(
   findings: CbomFinding[],
-  opts: { scanRoot: string; indent?: string; maxRows?: number },
+  opts: {
+    scanRoot: string;
+    indent?: string;
+    maxRows?: number;
+    /** Default true; set false for live TLS URL scan tables. */
+    includePackageColumn?: boolean;
+  },
 ): FindingsTableFormatResult {
   const indent = opts.indent ?? "  ";
   const maxRows = opts.maxRows ?? Number.POSITIVE_INFINITY;
@@ -143,9 +163,11 @@ export function formatFindingsTable(
   const capped =
     Number.isFinite(maxRows) && maxRows > 0 ? sorted.slice(0, Math.floor(maxRows)) : sorted;
   const omitted = sorted.length - capped.length;
-  const data = capped.map((f) => rowCells(f, opts.scanRoot));
-  const widths = columnWidths(data);
-  const header = indent + padRow([...HEADERS], widths);
+  const withPackage = includePackageCol(opts.includePackageColumn);
+  const headers = tableHeaders(withPackage);
+  const data = capped.map((f) => rowCells(f, opts.scanRoot, withPackage));
+  const widths = columnWidths(headers, data);
+  const header = indent + padRow([...headers], widths);
   const rule = indent + widths.map((w) => "─".repeat(w)).join("──");
   const body = data.map(
     (row) => indent + padRow(row, widths, (col, plain) => (col === SEVERITY_COL ? colorSeverity(plain) : plain)),
