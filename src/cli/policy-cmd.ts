@@ -23,7 +23,7 @@ Options:
   --list            List policy packs (rule counts and merge)
   --show <pack>     Rules for one pack
   --set-policy [pack]   Default pack when scan omits --policy (menu if omitted)
-  --update          Sync policy via policy.manifest on github.com/${POLICY_UPSTREAM_REPO} (${POLICY_UPSTREAM_BRANCH})
+  --update          Sync policy via policy.manifest on github.com/${POLICY_UPSTREAM_REPO} (${POLICY_UPSTREAM_BRANCH}; commit-pinned raw URLs)
   --json            Machine-readable output
   -h, --help        Help
 `);
@@ -42,6 +42,7 @@ export async function runPolicyUpdate(json: boolean): Promise<void> {
           {
             repo: result.repo,
             branch: result.branch,
+            commit: result.commit,
             dest: result.destDir,
             file_count: result.files.length,
             files: result.files,

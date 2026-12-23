@@ -89,7 +89,8 @@ export function createPolicyUpdateStepReporter(): {
         : `${GREEN}[✓]${RESET} Update complete`;
       const unit = formatPolicyCount(policyPackCount(result.manifest));
       err(`${SECTION_INDENT}${headline} ${DIM}—${RESET} ${unit}${time}`);
-      err(`${SECTION_INDENT}${DIM}Source${RESET}     ${result.repo}@${result.branch}`);
+      const shortSha = result.commit.slice(0, 7);
+      err(`${SECTION_INDENT}${DIM}Source${RESET}     ${result.repo}@${result.branch} (${shortSha})`);
       err(`${SECTION_INDENT}${DIM}Dest${RESET}       ${result.destDir}`);
       err(`${SECTION_INDENT}${DIM}Active${RESET}     ${result.activePolicyDir}`);
     },

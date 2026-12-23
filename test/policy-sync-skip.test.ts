@@ -9,6 +9,7 @@ import {
   renderPolicyManifest,
 } from "../src/policy/manifest.js";
 import { syncPolicyFromGitHub } from "../src/policy/sync-from-github.js";
+import { installMockGithubPolicyFetch, MOCK_UPSTREAM_SHA } from "./github-policy-fetch-mock.js";
 
 function sha384(text: string): string {
   return createHash("sha384").update(text).digest("hex");
@@ -36,21 +37,19 @@ test("syncPolicyFromGitHub skips install when local policy matches remote", asyn
   writeFileSync(join(dest, "packs/yyng-default.yaml"), packBody);
 
   let blobFetches = 0;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
-    if (url.endsWith(`policy/${POLICY_MANIFEST_FILENAME}`)) {
+  const restoreFetch = installMockGithubPolicyFetch((url) => {
+    if (url.includes(`/${MOCK_UPSTREAM_SHA}/`) && url.endsWith(`policy/${POLICY_MANIFEST_FILENAME}`)) {
       return new Response(JSON.stringify(manifest), { status: 200 });
     }
     blobFetches++;
     return new Response("unexpected", { status: 500 });
-  }) as typeof fetch;
+  });
 
   try {
     const result = await syncPolicyFromGitHub({ destDir: dest });
     assert.equal(result.unchanged, true);
     assert.equal(blobFetches, 0);
   } finally {
-    globalThis.fetch = originalFetch;
+    restoreFetch();
   }
 });

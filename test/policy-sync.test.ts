@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import { POLICY_MANIFEST_FILENAME } from "../src/policy/manifest.js";
 import { syncPolicyFromGitHub } from "../src/policy/sync-from-github.js";
+import { installMockGithubPolicyFetch, MOCK_UPSTREAM_SHA } from "./github-policy-fetch-mock.js";
 
 function sha384(text: string): string {
   return createHash("sha384").update(text).digest("hex");
@@ -42,10 +43,8 @@ test("syncPolicyFromGitHub writes policy tree from policy.manifest", async (t) =
     ],
   };
 
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
-    const url = String(input);
-    if (url.endsWith(`policy/${POLICY_MANIFEST_FILENAME}`)) {
+  const restoreFetch = installMockGithubPolicyFetch((url) => {
+    if (url.includes(`/${MOCK_UPSTREAM_SHA}/`) && url.endsWith(`policy/${POLICY_MANIFEST_FILENAME}`)) {
       return new Response(JSON.stringify(manifest), { status: 200 });
     }
     if (url.endsWith("packs/yyng-default.yaml")) {
@@ -54,8 +53,8 @@ test("syncPolicyFromGitHub writes policy tree from policy.manifest", async (t) =
     if (url.endsWith("dependency-catalog.yaml")) {
       return new Response(catalogBody, { status: 200 });
     }
-    return new Response("not found", { status: 404 });
-  }) as typeof fetch;
+    return undefined;
+  });
 
   try {
     const result = await syncPolicyFromGitHub({
@@ -70,6 +69,6 @@ test("syncPolicyFromGitHub writes policy tree from policy.manifest", async (t) =
     assert.match(pack, /id: yyng-default/);
     assert.ok(readFileSync(join(dest, POLICY_MANIFEST_FILENAME), "utf8").includes("yyng-default"));
   } finally {
-    globalThis.fetch = originalFetch;
+    restoreFetch();
   }
 });

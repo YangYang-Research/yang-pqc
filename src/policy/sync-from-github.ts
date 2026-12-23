@@ -19,17 +19,52 @@ export const POLICY_UPSTREAM_PREFIX = "policy/";
 const FETCH_TIMEOUT_MS = 120_000;
 const DOWNLOAD_CONCURRENCY = 8;
 
+const GITHUB_FETCH_HEADERS = {
+  "User-Agent": "yang-pqc-policy-update",
+  "Cache-Control": "no-cache",
+  Pragma: "no-cache",
+} as const;
+
+/** Pin raw fetches to an exact commit (bypasses branch CDN staleness on raw.githubusercontent.com). */
+export async function resolveUpstreamRefSha(
+  repo = POLICY_UPSTREAM_REPO,
+  branch = POLICY_UPSTREAM_BRANCH,
+): Promise<string> {
+  const override = process.env.YANG_PQC_POLICY_REF?.trim();
+  if (override) return override;
+
+  const url = `https://api.github.com/repos/${repo}/commits/${encodeURIComponent(branch)}`;
+  const res = await fetch(url, {
+    headers: {
+      ...GITHUB_FETCH_HEADERS,
+      Accept: "application/vnd.github+json",
+    },
+    cache: "no-store",
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`GitHub commit resolve failed (${res.status}): ${body.slice(0, 200)}`);
+  }
+  const data = (await res.json()) as { sha?: string };
+  if (!data.sha) {
+    throw new Error(`GitHub commit resolve missing sha for ${repo}@${branch}`);
+  }
+  return data.sha;
+}
+
 function rawGithubUrl(
   repoPath: string,
   repo = POLICY_UPSTREAM_REPO,
-  branch = POLICY_UPSTREAM_BRANCH,
+  ref: string,
 ): string {
-  return `https://raw.githubusercontent.com/${repo}/${branch}/${repoPath}`;
+  return `https://raw.githubusercontent.com/${repo}/${ref}/${repoPath}`;
 }
 
 async function fetchText(url: string): Promise<string> {
   const res = await fetch(url, {
-    headers: { "User-Agent": "yang-pqc-policy-update" },
+    headers: GITHUB_FETCH_HEADERS,
+    cache: "no-store",
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
@@ -40,9 +75,9 @@ async function fetchText(url: string): Promise<string> {
 
 export async function fetchPolicyManifest(
   repo = POLICY_UPSTREAM_REPO,
-  branch = POLICY_UPSTREAM_BRANCH,
+  ref: string,
 ): Promise<PolicyManifest> {
-  const url = rawGithubUrl(`${POLICY_UPSTREAM_PREFIX}${POLICY_MANIFEST_FILENAME}`, repo, branch);
+  const url = rawGithubUrl(`${POLICY_UPSTREAM_PREFIX}${POLICY_MANIFEST_FILENAME}`, repo, ref);
   const text = await fetchText(url);
   return parsePolicyManifest(text);
 }
@@ -50,11 +85,12 @@ export async function fetchPolicyManifest(
 export async function downloadPolicyBlobBytes(
   relativePath: string,
   repo = POLICY_UPSTREAM_REPO,
-  branch = POLICY_UPSTREAM_BRANCH,
+  ref: string,
 ): Promise<Buffer> {
   const repoPath = `${POLICY_UPSTREAM_PREFIX}${relativePath}`;
-  const res = await fetch(rawGithubUrl(repoPath, repo, branch), {
-    headers: { "User-Agent": "yang-pqc-policy-update" },
+  const res = await fetch(rawGithubUrl(repoPath, repo, ref), {
+    headers: GITHUB_FETCH_HEADERS,
+    cache: "no-store",
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
@@ -93,6 +129,8 @@ export interface PolicySyncResult {
   destDir: string;
   files: string[];
   branch: string;
+  /** Resolved GitHub commit SHA used for raw file fetches. */
+  commit: string;
   repo: string;
   activePolicyDir: string;
   manifest: PolicyManifest;
@@ -116,7 +154,8 @@ export async function syncPolicyFromGitHub(opts?: {
   try {
     phase = "resolve-manifest";
     hooks?.onPhaseStart?.(phase);
-    const manifest = await fetchPolicyManifest(repo, branch);
+    const commit = await resolveUpstreamRefSha(repo, branch);
+    const manifest = await fetchPolicyManifest(repo, commit);
     hooks?.onPhaseDone?.(phase, formatPolicyCount(policyPackCount(manifest)));
 
     const unchanged = localPolicyTreeMatchesManifest(destRoot, manifest);
@@ -134,6 +173,7 @@ export async function syncPolicyFromGitHub(opts?: {
         destDir: destRoot,
         files: paths,
         branch,
+        commit,
         repo,
         activePolicyDir: policyDir(),
         manifest,
@@ -146,7 +186,7 @@ export async function syncPolicyFromGitHub(opts?: {
     writeFileSync(join(destRoot, POLICY_MANIFEST_FILENAME), renderPolicyManifest(manifest));
 
     const written = await mapPool(manifest.files, DOWNLOAD_CONCURRENCY, async (entry) => {
-      const bytes = await downloadPolicyBlobBytes(entry.path, repo, branch);
+      const bytes = await downloadPolicyBlobBytes(entry.path, repo, commit);
       const hash = sha384Hex(bytes);
       if (hash !== entry.sha384.toLowerCase()) {
         throw new Error(`Checksum mismatch for ${entry.path}`);
@@ -166,6 +206,7 @@ export async function syncPolicyFromGitHub(opts?: {
       destDir: destRoot,
       files: written,
       branch,
+      commit,
       repo,
       activePolicyDir: policyDir(),
       manifest,
