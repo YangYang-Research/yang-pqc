@@ -2,7 +2,7 @@
 
 Discover cryptographic assets, assess post-quantum readiness, and evaluate security policy compliance across your applications and infrastructure.
 
-[![ci](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@yangyangxresearch/yang-pqc.svg)](https://www.npmjs.com/package/@yangyangxresearch/yang-pqc) [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![ci](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YangYang-Research/yang-pqc/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@yangyangxresearch/yang-pqc.svg?cacheSeconds=60)](https://www.npmjs.com/package/@yangyangxresearch/yang-pqc) [![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 ---
 
