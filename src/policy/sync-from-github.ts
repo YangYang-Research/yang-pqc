@@ -44,13 +44,20 @@ export async function fetchPolicyManifest(
   return parsePolicyManifest(text);
 }
 
-export async function downloadPolicyBlob(
+export async function downloadPolicyBlobBytes(
   relativePath: string,
   repo = POLICY_UPSTREAM_REPO,
   branch = POLICY_UPSTREAM_BRANCH,
-): Promise<string> {
+): Promise<Buffer> {
   const repoPath = `${POLICY_UPSTREAM_PREFIX}${relativePath}`;
-  return fetchText(rawGithubUrl(repoPath, repo, branch));
+  const res = await fetch(rawGithubUrl(repoPath, repo, branch), {
+    headers: { "User-Agent": "yang-pqc-policy-update" },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} for ${repoPath}`);
+  }
+  return Buffer.from(await res.arrayBuffer());
 }
 
 async function mapPool<T, R>(
@@ -117,15 +124,17 @@ export async function syncPolicyFromGitHub(opts?: {
     writeFileSync(join(destRoot, POLICY_MANIFEST_FILENAME), renderPolicyManifest(manifest));
 
     const written = await mapPool(manifest.files, DOWNLOAD_CONCURRENCY, async (entry) => {
-      const body = await downloadPolicyBlob(entry.path, repo, branch);
-      const normalized = body.endsWith("\n") ? body : `${body}\n`;
-      const hash = sha384Hex(normalized);
+      const bytes = await downloadPolicyBlobBytes(entry.path, repo, branch);
+      const hash = sha384Hex(bytes);
       if (hash !== entry.sha384.toLowerCase()) {
         throw new Error(`Checksum mismatch for ${entry.path}`);
       }
+      if (entry.bytes !== bytes.length) {
+        throw new Error(`Size mismatch for ${entry.path}`);
+      }
       const dest = join(destRoot, entry.path);
       mkdirSync(dirname(dest), { recursive: true });
-      writeFileSync(dest, normalized);
+      writeFileSync(dest, bytes);
       return entry.path;
     });
     written.sort((a, b) => a.localeCompare(b));
