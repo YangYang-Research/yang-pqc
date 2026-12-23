@@ -1,3 +1,4 @@
+version: 1
 # Dep CBOM: classical / hybrid_capable packages can raise findings; native_pqc entries are recognized only.
 # policy_violations on findings: yyng.deps.<posture>.<role> or yyng.deps.heuristic.<role> — not per-package ids.
 packages:

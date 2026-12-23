@@ -1,4 +1,5 @@
 id: pci-dss-crypto
+version: 1
 rules:
   - id: pci-tls10-11
     category: tls

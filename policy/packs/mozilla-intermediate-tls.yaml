@@ -1,4 +1,5 @@
 id: mozilla-intermediate-tls
+version: 1
 rules:
   - id: moz-tls10-11
     category: tls

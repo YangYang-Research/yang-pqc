@@ -7,8 +7,16 @@ import { policyDir } from "../paths.js";
 
 interface PackFile {
   id?: string;
+  version?: number;
   includes?: string[];
   rules?: PolicyRule[];
+}
+
+function packFileVersion(doc: PackFile, packId: string): number {
+  if (typeof doc.version === "number" && Number.isInteger(doc.version) && doc.version >= 1) {
+    return doc.version;
+  }
+  throw new Error(`Policy pack missing top-level version: ${packId}`);
 }
 
 function readPack(name: string, seen: Set<string>): PolicyRule[] {
@@ -61,17 +69,24 @@ export function listPolicyPackIdsForDisplay(): string[] {
   });
 }
 
-export function loadPackMeta(packId: string): { id: string; includes: string[] } {
+export function loadPackMeta(packId: string): { id: string; version: number; includes: string[] } {
   const normalized = normalizePolicyPackId(packId);
   if (normalized === YYNG_DEFAULT_PACK) {
+    const path = join(policyDir(), "packs", `${YYNG_DEFAULT_PACK}.yaml`);
+    const doc = parse(readFileSync(path, "utf8")) as PackFile;
     return {
       id: YYNG_DEFAULT_PACK,
+      version: packFileVersion(doc, YYNG_DEFAULT_PACK),
       includes: defaultMergedPackIds().map((id) => `${id}.yaml`),
     };
   }
   const path = join(policyDir(), "packs", `${normalized}.yaml`);
   const doc = parse(readFileSync(path, "utf8")) as PackFile;
-  return { id: doc.id ?? normalized, includes: doc.includes ?? [] };
+  return {
+    id: doc.id ?? normalized,
+    version: packFileVersion(doc, normalized),
+    includes: doc.includes ?? [],
+  };
 }
 
 export function loadPolicyPack(packId: string): { packId: string; rules: PolicyRule[] } {
@@ -116,14 +131,20 @@ export interface DepCatalogEntry {
 }
 
 export interface DepCatalog {
+  version: number;
   packages: DepCatalogEntry[];
   name_patterns: { pattern: string; crypto_role?: string; pqc_posture?: string; priority?: string }[];
 }
 
 export function loadDependencyCatalog(): DepCatalog {
   const path = join(policyDir(), "dependency-catalog.yaml");
-  const doc = parse(readFileSync(path, "utf8")) as DepCatalog;
+  const doc = parse(readFileSync(path, "utf8")) as DepCatalog & { version?: number };
+  const version = doc.version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) {
+    throw new Error("dependency-catalog.yaml missing top-level version");
+  }
   return {
+    version,
     packages: doc.packages ?? [],
     name_patterns: doc.name_patterns ?? [],
   };

@@ -1,3 +1,4 @@
+version: 1
 # FIPS 203 / 204 parameter sets — yyng-pqc-compliance `recommend[]` uses these ids only
 ml_kem:
   yyng_default: ML-KEM-768

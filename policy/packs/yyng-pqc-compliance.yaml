@@ -1,4 +1,5 @@
 id: yyng-pqc-compliance
+version: 1
 rules:
   - id: jwt-hs256
     category: jwt

@@ -7,6 +7,12 @@ import {
 } from "../policy/load.js";
 import type { PolicyRule } from "../types.js";
 import { formatCliBannerBlock, printCliBanner } from "./banner.js";
+import { createPolicyUpdateStepReporter } from "./policy-update-ui.js";
+import {
+  POLICY_UPSTREAM_BRANCH,
+  POLICY_UPSTREAM_REPO,
+  syncPolicyFromGitHub,
+} from "../policy/sync-from-github.js";
 import { defaultPolicyConfigPath, getDefaultPolicyPack, setDefaultPolicyPack } from "./policy-config.js";
 
 export function policyUsage(): void {
@@ -17,9 +23,46 @@ Options:
   --list            List policy packs (rule counts and merge)
   --show <pack>     Rules for one pack
   --set-policy [pack]   Default pack when scan omits --policy (menu if omitted)
+  --update          Sync policy via policy.manifest on github.com/${POLICY_UPSTREAM_REPO} (${POLICY_UPSTREAM_BRANCH})
   --json            Machine-readable output
   -h, --help        Help
 `);
+}
+
+export async function runPolicyUpdate(json: boolean): Promise<void> {
+  const stepReporter = json ? undefined : createPolicyUpdateStepReporter();
+  const startedAtMs = Date.now();
+  if (!json) printCliBanner("policy", "stderr");
+
+  try {
+    const result = await syncPolicyFromGitHub({ hooks: stepReporter?.hooks });
+    if (json) {
+      console.log(
+        JSON.stringify(
+          {
+            repo: result.repo,
+            branch: result.branch,
+            dest: result.destDir,
+            file_count: result.files.length,
+            files: result.files,
+            active_policy_dir: result.activePolicyDir,
+          },
+          null,
+          2,
+        ),
+      );
+      return;
+    }
+    stepReporter!.printResult(result, startedAtMs);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (json) {
+      console.log(JSON.stringify({ error: message }, null, 2));
+    } else if (!stepReporter?.failed()) {
+      console.error(message);
+    }
+    process.exitCode = 1;
+  }
 }
 
 function printPolicySetResult(packId: string): void {
@@ -121,9 +164,11 @@ export function runPolicyList(json: boolean): void {
   const ids = listPolicyPackIdsForDisplay();
   const rows = ids.map((id) => {
     const { rules } = loadPolicyPack(id);
+    const meta = loadPackMeta(id);
     return {
       id,
-      includes: loadPackMeta(id).includes.map((f) => f.replace(/\.yaml$/, "")),
+      version: meta.version,
+      includes: meta.includes.map((f) => f.replace(/\.yaml$/, "")),
       rule_count: rules.length,
       is_default_pack: id === getDefaultPolicyPack(),
     };
@@ -138,6 +183,7 @@ export function runPolicyList(json: boolean): void {
 
   const tableRows = rows.map((r) => ({
     id: r.id,
+    version: String(r.version),
     rules: String(r.rule_count),
     default: r.is_default_pack ? "x" : "",
   }));
@@ -146,6 +192,7 @@ export function runPolicyList(json: boolean): void {
     formatAsciiTable(
       [
         { key: "id", header: "id", minWidth: 4 },
+        { key: "version", header: "ver", minWidth: 3 },
         { key: "rules", header: "rules", minWidth: 5 },
         { key: "default", header: "default", minWidth: 7 },
       ],
@@ -169,6 +216,7 @@ export function runPolicyShow(packId: string, json: boolean): void {
       JSON.stringify(
         {
           pack: id,
+          version: loadPackMeta(id).version,
           includes: loadPackMeta(id).includes,
           rule_count: rules.length,
           rules,

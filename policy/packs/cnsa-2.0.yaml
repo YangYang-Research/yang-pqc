@@ -1,4 +1,5 @@
 id: cnsa-2.0
+version: 1
 rules:
   - id: cnsa-ml-kem-not-1024
     category: asymmetric_kem

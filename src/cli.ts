@@ -30,6 +30,7 @@ import {
   runPolicySetDefault,
   runPolicySetPolicyInteractive,
   runPolicyShow,
+  runPolicyUpdate,
 } from "./cli/policy-cmd.js";
 import { scanUsage } from "./cli/scan-cmd.js";
 import { baselineUsage } from "./cli/baseline-cmd.js";
@@ -201,10 +202,15 @@ async function main(): Promise<void> {
     const show = flagStr(flags, "show");
     const wantsSetPolicy = flags.has("set-policy");
     const setPolicy = flagStr(flags, "set-policy");
-    const actions = [list, !!show, wantsSetPolicy].filter(Boolean).length;
+    const updatePolicy = flags.get("update") === true;
+    const actions = [list, !!show, wantsSetPolicy, updatePolicy].filter(Boolean).length;
     if (actions > 1) {
       policyUsage();
       process.exitCode = 1;
+      return;
+    }
+    if (updatePolicy) {
+      await runPolicyUpdate(json);
       return;
     }
     if (wantsSetPolicy) {

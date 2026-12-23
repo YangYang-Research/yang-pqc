@@ -1,4 +1,5 @@
 id: nist-ir8547-full
+version: 1
 rules:
   - id: nist8547-rsa-pk
     category: asymmetric_sig

@@ -1,4 +1,5 @@
 id: sp800-208-firmware
+version: 1
 rules:
   - id: sp208-lms-ok
     category: firmware_sig

@@ -1,4 +1,5 @@
 id: nsa-2026-urgent
+version: 1
 rules:
   - id: nsa-p256-cert
     category: cert

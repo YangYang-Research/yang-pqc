@@ -28,7 +28,7 @@ const BANNER_ASCII = [
 ];
 
 function bannerFrame(version: string): string[] {
-  const title = `Yang Post-Quantum Cryptography Scan  v${version}`;
+  const title = `Yang Post-Quantum Cryptography v${version}`;
   const innerW = 62;
   const rtrim = (s: string) => s.replace(/\s+$/, "");
   const artLines = BANNER_ASCII.map(rtrim);

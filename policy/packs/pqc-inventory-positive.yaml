@@ -1,4 +1,5 @@
 id: pqc-inventory-positive
+version: 1
 rules:
   - id: inv-ml-kem
     category: asymmetric_kem

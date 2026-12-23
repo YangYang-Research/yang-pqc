@@ -1,4 +1,5 @@
 id: nist-sp800-131a
+version: 1
 rules:
   - id: sp131a-tdes-3des
     category: symmetric

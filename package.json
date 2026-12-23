@@ -22,6 +22,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x bin/*.js",
     "test": "node --import tsx --test test/**/*.test.ts",
+    "policy:manifest": "npm run build && node scripts/generate-policy-manifest.mjs",
     "prepublishOnly": "npm run build",
     "prepare": "npm run build"
   },

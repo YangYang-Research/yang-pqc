@@ -43,6 +43,7 @@ test("policy without subcommand prints usage like policy -h", () => {
   assert.equal(bare.status, 0, bare.stderr || bare.stdout);
   assert.equal(help.status, 0, help.stderr || help.stdout);
   assert.equal(bare.stdout, help.stdout);
+  assert.match(help.stdout, /--update/);
 });
 
 test("policy rejects positional subcommands", () => {
@@ -85,9 +86,9 @@ test("policy --list runs", () => {
     assert.equal(set.status, 0, set.stderr || set.stdout);
     const r = spawnSync(process.execPath, [cli, "policy", "--list"], { encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr || r.stdout);
-    assert.match(r.stdout, /\| id\s+\| rules \| default \|/);
-    assert.match(r.stdout, /^\| yyng-default\s+\| \d+\s+\| x/m);
-    assert.match(r.stdout, /\| yyng-default\s+\| 92\s+\| x/);
+    assert.match(r.stdout, /\| id\s+\| ver \| rules \| default \|/);
+    assert.match(r.stdout, /^\| yyng-default\s+\| 1\s+\| \d+\s+\| x/m);
+    assert.match(r.stdout, /\| yyng-default\s+\| 1\s+\| 92\s+\| x/);
     assert.match(r.stdout, /cnsa-2\.0/);
     assert.doesNotMatch(r.stdout, /nist-ir8547\s+\| 2\s+\| x/);
   } finally {

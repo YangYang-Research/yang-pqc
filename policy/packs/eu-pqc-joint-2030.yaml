@@ -1,4 +1,5 @@
 id: eu-pqc-joint-2030
+version: 1
 rules:
   - id: eu-classical-pki
     category: asymmetric_sig

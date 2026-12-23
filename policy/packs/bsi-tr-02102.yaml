@@ -1,4 +1,5 @@
 id: bsi-tr-02102
+version: 1
 rules:
   - id: bsi-classical-rsa-only
     category: asymmetric_sig
