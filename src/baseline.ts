@@ -1,29 +1,51 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import type {
+  BaselineSlot,
   CbomFinding,
-  InventoryBaselineCounts,
+  FindingBaselineAnnotation,
+  FindingWorkflowStatus,
+  InventoryBaseline,
   InventoryBaselineFile,
   ScanResult,
 } from "./types.js";
 
-export function countBaseline(findings: readonly CbomFinding[]): InventoryBaselineCounts {
-  const counts: InventoryBaselineCounts = {};
-  for (const f of findings) {
-    const byFp = counts[f.location.path] ??= {};
-    byFp[f.fingerprint] = (byFp[f.fingerprint] ?? 0) + 1;
-  }
-  return sortBaselineCounts(counts);
+/** Studio-reviewed states included in baseline (`yang-pqc baseline -i`). */
+export const BASELINE_ELIGIBLE_WORKFLOW_STATUSES: readonly FindingWorkflowStatus[] = [
+  "resolved",
+  "accepted_risk",
+  "false_positive",
+];
+
+type BaselineEligibleStatus = BaselineSlot["status"];
+
+export function findingsEligibleForBaseline(findings: readonly CbomFinding[]): CbomFinding[] {
+  const allowed = new Set<FindingWorkflowStatus>(BASELINE_ELIGIBLE_WORKFLOW_STATUSES);
+  return findings.filter((f) => allowed.has(f.status));
 }
 
-function sortBaselineCounts(counts: InventoryBaselineCounts): InventoryBaselineCounts {
-  return Object.fromEntries(
-    Object.entries(counts)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([file, fps]) => [
-        file,
-        Object.fromEntries(Object.entries(fps).sort(([a], [b]) => a.localeCompare(b))),
-      ]),
-  );
+function sortBaselineSlots(slots: BaselineSlot[]): BaselineSlot[] {
+  return slots.slice().sort((a, b) => {
+    const pc = a.path.localeCompare(b.path);
+    if (pc !== 0) return pc;
+    return a.fingerprint.localeCompare(b.fingerprint);
+  });
+}
+
+function slotFromFinding(f: CbomFinding): BaselineSlot {
+  const status = f.status as BaselineEligibleStatus;
+  const slot: BaselineSlot = {
+    path: f.location.path,
+    fingerprint: f.fingerprint,
+    status,
+  };
+  if (status === "accepted_risk" && f.status_expires_at) {
+    slot.status_expires_at = f.status_expires_at;
+  }
+  return slot;
+}
+
+export function slotsFromFindings(findings: readonly CbomFinding[]): BaselineSlot[] {
+  return sortBaselineSlots(findings.map(slotFromFinding));
 }
 
 export function writeBaseline(
@@ -31,41 +53,53 @@ export function writeBaseline(
   policy: string,
   findings: readonly CbomFinding[],
 ): void {
+  const eligible = findingsEligibleForBaseline(findings);
   const file: InventoryBaselineFile = {
     version: 1,
     policy,
-    counts: countBaseline(findings),
+    slots: slotsFromFindings(eligible),
   };
   writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`);
 }
 
-function isFingerprintCounts(value: unknown): value is InventoryBaselineCounts {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  return Object.values(value).every(
-    (v) => typeof v === "object" && v !== null && !Array.isArray(v),
-  );
+function isBaselineEligibleStatus(s: string): s is BaselineEligibleStatus {
+  return s === "resolved" || s === "accepted_risk" || s === "false_positive";
 }
 
-export function readBaseline(path: string): InventoryBaselineFile {
+function isBaselineSlot(value: unknown): value is BaselineSlot {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const o = value as Record<string, unknown>;
+  if (typeof o.path !== "string" || typeof o.fingerprint !== "string") return false;
+  if (typeof o.status !== "string" || !isBaselineEligibleStatus(o.status)) return false;
+  if (
+    o.status_expires_at !== undefined &&
+    o.status_expires_at !== null &&
+    typeof o.status_expires_at !== "string"
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function readBaseline(path: string): InventoryBaseline {
   const value: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("baseline must be a JSON object");
   }
   const o = value as Record<string, unknown>;
-  if (
-    o.version === 1 &&
-    typeof o.policy === "string" &&
-    o.policy.trim() !== "" &&
-    isFingerprintCounts(o.counts)
-  ) {
-    return { version: 1, policy: o.policy, counts: o.counts };
+  if (o.version !== 1 || typeof o.policy !== "string" || o.policy.trim() === "") {
+    throw new Error("baseline file is invalid or unsupported");
   }
-  if (isFingerprintCounts(value) && !("policy" in o)) {
+  if (!Array.isArray(o.slots) || o.slots.length === 0 || !o.slots.every(isBaselineSlot)) {
     throw new Error(
-      "baseline file has no policy metadata; recreate with: yang-pqc baseline -i <report.json> -o <baseline.json>",
+      "baseline file must be version 1 with a non-empty slots array; recreate with: yang-pqc baseline -i <report.json>",
     );
   }
-  throw new Error("baseline file is invalid or unsupported");
+  return {
+    version: 1,
+    policy: o.policy,
+    slots: sortBaselineSlots(o.slots as BaselineSlot[]),
+  };
 }
 
 export function readScanReport(path: string): ScanResult {
@@ -86,38 +120,104 @@ export function readScanReport(path: string): ScanResult {
   return value as ScanResult;
 }
 
-function consumeBaselineSlot(
-  finding: CbomFinding,
-  remaining: InventoryBaselineCounts,
-): boolean {
-  const byFp = remaining[finding.location.path];
-  const allowance = byFp?.[finding.fingerprint] ?? 0;
-  if (byFp !== undefined && allowance > 0) {
-    byFp[finding.fingerprint] = allowance - 1;
-    return true;
-  }
-  return false;
+/** `accepted_risk` past \`status_expires_at\` no longer matches baseline at \`at\`. */
+export function isAcceptedRiskExpired(slot: BaselineSlot, at = new Date()): boolean {
+  if (slot.status !== "accepted_risk") return false;
+  if (!slot.status_expires_at) return false;
+  const ms = Date.parse(slot.status_expires_at);
+  if (Number.isNaN(ms)) return false;
+  return at.getTime() > ms;
 }
 
-/** Per finding (scan order): `true` if matched an allowed baseline fingerprint slot. */
+function matchesBaselineSlot(finding: CbomFinding, slot: BaselineSlot): boolean {
+  return (
+    slot.path === finding.location.path && slot.fingerprint === finding.fingerprint
+  );
+}
+
+function isWaiverSlot(slot: BaselineSlot): boolean {
+  return slot.status === "accepted_risk" || slot.status === "false_positive";
+}
+
+/** Baseline `resolved` = fixed; scan must not still report this finding. */
+export function isResolvedRegression(
+  finding: CbomFinding,
+  resolvedSlots: readonly BaselineSlot[],
+): boolean {
+  return resolvedSlots.some((s) => s.status === "resolved" && matchesBaselineSlot(finding, s));
+}
+
+function consumeWaiverSlot(
+  finding: CbomFinding,
+  remaining: BaselineSlot[],
+  at: Date,
+): BaselineSlot | undefined {
+  const i = remaining.findIndex(
+    (s) =>
+      isWaiverSlot(s) &&
+      matchesBaselineSlot(finding, s) &&
+      !isAcceptedRiskExpired(s, at),
+  );
+  if (i < 0) return undefined;
+  return remaining.splice(i, 1)[0];
+}
+
+function splitBaselineSlots(slots: readonly BaselineSlot[]): {
+  resolvedSlots: BaselineSlot[];
+  waiverSlots: BaselineSlot[];
+} {
+  const resolvedSlots: BaselineSlot[] = [];
+  const waiverSlots: BaselineSlot[] = [];
+  for (const s of slots) {
+    if (s.status === "resolved") resolvedSlots.push(s);
+    else if (isWaiverSlot(s)) waiverSlots.push(s);
+  }
+  return { resolvedSlots, waiverSlots };
+}
+
+export function evaluateFindingsAgainstBaseline(
+  findings: readonly CbomFinding[],
+  slots: readonly BaselineSlot[],
+  at = new Date(),
+): { annotations: FindingBaselineAnnotation[]; added: CbomFinding[] } {
+  const { resolvedSlots, waiverSlots } = splitBaselineSlots(slots);
+  const remaining = structuredClone(waiverSlots) as BaselineSlot[];
+  const annotations: FindingBaselineAnnotation[] = [];
+  const added: CbomFinding[] = [];
+  for (const f of findings) {
+    if (isResolvedRegression(f, resolvedSlots)) {
+      annotations.push({ in_baseline: false, disposition: "resolved" });
+      added.push(f);
+      continue;
+    }
+    const slot = consumeWaiverSlot(f, remaining, at);
+    if (slot) {
+      annotations.push({
+        in_baseline: true,
+        disposition: slot.status,
+        status_expires_at: slot.status_expires_at ?? null,
+      });
+    } else {
+      annotations.push({ in_baseline: false, disposition: null });
+      added.push(f);
+    }
+  }
+  return { annotations, added };
+}
+
+/** Per finding (scan order): `true` when waived under baseline. */
 export function markFindingsBaselineStatus(
   findings: readonly CbomFinding[],
-  counts: InventoryBaselineCounts,
+  slots: readonly BaselineSlot[],
+  at = new Date(),
 ): boolean[] {
-  const remaining = structuredClone(counts);
-  return findings.map((f) => consumeBaselineSlot(f, remaining));
+  return evaluateFindingsAgainstBaseline(findings, slots, at).annotations.map((a) => a.in_baseline);
 }
 
 export function verifyAgainstBaseline(
   findings: readonly CbomFinding[],
-  counts: InventoryBaselineCounts,
+  slots: readonly BaselineSlot[],
+  at = new Date(),
 ): CbomFinding[] {
-  const remaining = structuredClone(counts);
-  const added: CbomFinding[] = [];
-  for (const f of findings) {
-    if (!consumeBaselineSlot(f, remaining)) {
-      added.push(f);
-    }
-  }
-  return added;
+  return evaluateFindingsAgainstBaseline(findings, slots, at).added;
 }

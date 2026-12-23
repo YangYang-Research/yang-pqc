@@ -128,20 +128,35 @@ export function ypqcAutoReportPath(
   return join(yangPqcCbomDir(cwd), `${CBOM_FILE_PREFIX}${slug}-${stampForFilename(at)}.json`);
 }
 
-/** Default baseline path from a scan report: `…/baseline/ypqc-cbom-baseline-{suffix}.json`. */
-export function ypqcAutoBaselinePathFromReport(reportPath: string, cwd = process.cwd()): string {
-  const base = basename(reportPath, ".json");
-  let suffix: string;
-  if (base.startsWith(BASELINE_FILE_PREFIX)) {
-    suffix = base.slice(BASELINE_FILE_PREFIX.length);
-  } else if (base.startsWith(CBOM_FILE_PREFIX)) {
-    suffix = base.slice(CBOM_FILE_PREFIX.length);
-  } else if (base.startsWith("ypqc-")) {
-    suffix = base.slice("ypqc-".length);
-  } else {
-    suffix = slugifyReportTarget(base);
+const CBOM_STAMP_SUFFIX = /-\d{8}-\d{6}$/;
+
+/** Target slug from CBOM/baseline report basename (strips `ypqc-cbom-*` and trailing scan stamp). */
+export function cbomTargetSlugFromReportBasename(reportBase: string): string {
+  let s = reportBase;
+  if (s.startsWith(BASELINE_FILE_PREFIX)) {
+    s = s.slice(BASELINE_FILE_PREFIX.length);
+  } else if (s.startsWith(CBOM_FILE_PREFIX)) {
+    s = s.slice(CBOM_FILE_PREFIX.length);
+  } else if (s.startsWith("ypqc-")) {
+    s = s.slice("ypqc-".length);
   }
-  return join(yangPqcBaselineDir(cwd), `${BASELINE_FILE_PREFIX}${suffix}.json`);
+  if (CBOM_STAMP_SUFFIX.test(s)) {
+    s = s.replace(CBOM_STAMP_SUFFIX, "");
+  }
+  return slugifyReportTarget(s || reportBase);
+}
+
+/** New file each run: `…/baseline/ypqc-cbom-baseline-{target}-YYYYMMDD-HHMMSS.json`. */
+export function ypqcAutoBaselinePathFromReport(
+  reportPath: string,
+  at = new Date(),
+  cwd = process.cwd(),
+): string {
+  const slug = cbomTargetSlugFromReportBasename(basename(reportPath, ".json"));
+  return join(
+    yangPqcBaselineDir(cwd),
+    `${BASELINE_FILE_PREFIX}${slug}-${stampForFilename(at)}.json`,
+  );
 }
 
 /** `…/yang-pqc-workspace/verify/ypqc-verify-{target}-YYYYMMDD-HHMMSS.json`. */

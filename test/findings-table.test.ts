@@ -75,8 +75,16 @@ test("formatVerifyFindingsTable lists baseline column", () => {
     algorithm: "RS256",
     fingerprint: "fp-b",
   });
-  const out = formatVerifyFindingsTable([a, b], [true, false], { scanRoot: "/repo" }).text;
-  assert.match(out, /Priority\s+Severity\s+Location\s+Algorithm\s+Baseline/);
+  const out = formatVerifyFindingsTable(
+    [a, b],
+    [
+      { in_baseline: true, disposition: "false_positive" },
+      { in_baseline: false, disposition: null },
+    ],
+    { scanRoot: "/repo" },
+  ).text;
+  assert.match(out, /Priority\s+Severity\s+Status\s+Location\s+Algorithm\s+Baseline/);
+  assert.match(out, /false_positive/);
   assert.match(out, /HS256/);
   assert.match(out, /RS256/);
   assert.match(out, /✓/);

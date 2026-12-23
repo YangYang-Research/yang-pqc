@@ -5,10 +5,10 @@ export function baselineUsage(): void {
   yang-pqc baseline [options]
 
 Required:
-  -i, --input <file>    Scan report (CBOM JSON)
+  -i, --input <file>    CBOM JSON (resolved, accepted risk, false positive; accepted risk may include status_expires_at)
 
 Options:
-  -o, --output <file>   Baseline file (default: yang-pqc-workspace/baseline/ypqc-cbom-baseline-* from report name)
+  -o, --output <file>   Baseline file (default: yang-pqc-workspace/baseline/ypqc-cbom-baseline-{target}-<timestamp>.json)
   -h, --help            Help
 `);
 }

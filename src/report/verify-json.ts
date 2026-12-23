@@ -1,4 +1,4 @@
-import type { ScanResult, VerifyResult } from "../types.js";
+import type { FindingBaselineAnnotation, ScanResult, VerifyFinding, VerifyResult } from "../types.js";
 
 export function buildVerifyResult(
   scan: ScanResult,
@@ -6,16 +6,28 @@ export function buildVerifyResult(
     baselineFile: string;
     status: "pass" | "fail";
     addedCount: number;
-    inBaseline: readonly boolean[];
+    annotations: readonly FindingBaselineAnnotation[];
   },
 ): VerifyResult {
-  if (scan.findings.length !== opts.inBaseline.length) {
-    throw new Error("inBaseline length must match scan findings length");
+  if (scan.findings.length !== opts.annotations.length) {
+    throw new Error("annotations length must match scan findings length");
   }
-  const findings = scan.findings.map((f, i) => ({
-    ...f,
-    in_baseline: opts.inBaseline[i] ?? false,
-  }));
+  const findings: VerifyFinding[] = scan.findings.map((f, i) => {
+    const a = opts.annotations[i]!;
+    const scan_status = f.status;
+    const status = a.disposition ?? f.status;
+    const status_expires_at =
+      a.disposition === "accepted_risk"
+        ? (a.status_expires_at ?? f.status_expires_at ?? null)
+        : f.status_expires_at;
+    return {
+      ...f,
+      scan_status,
+      status,
+      status_expires_at,
+      in_baseline: a.in_baseline,
+    };
+  });
   return {
     schema_version: 1,
     report_kind: "verify",

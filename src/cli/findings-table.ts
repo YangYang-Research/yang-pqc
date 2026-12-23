@@ -1,5 +1,5 @@
 import { formatLocationUnderScanRoot } from "../scan/scan-root.js";
-import type { CbomFinding, Priority, Severity } from "../types.js";
+import type { CbomFinding, FindingBaselineAnnotation, Priority, Severity } from "../types.js";
 
 const COLOR =
   process.stderr.isTTY && !process.env.NO_COLOR
@@ -144,10 +144,17 @@ export interface FindingsTableFormatResult {
   total: number;
 }
 
-const VERIFY_HEADERS = ["Priority", "Severity", "Location", "Algorithm", "Baseline"] as const;
-const VERIFY_COL_MAX = [8, 8, 64, 24, 8];
+const VERIFY_HEADERS = [
+  "Priority",
+  "Severity",
+  "Status",
+  "Location",
+  "Algorithm",
+  "Baseline",
+] as const;
+const VERIFY_COL_MAX = [8, 8, 18, 64, 24, 8];
 const VERIFY_SEVERITY_COL = 1;
-const VERIFY_BASELINE_COL = 4;
+const VERIFY_BASELINE_COL = 5;
 
 function colorBaselineMark(inBaseline: boolean): string {
   const mark = inBaseline ? "✓" : "✗";
@@ -159,15 +166,15 @@ function colorBaselineMark(inBaseline: boolean): string {
 
 export function formatVerifyFindingsTable(
   findings: CbomFinding[],
-  baselineStatus: readonly boolean[],
+  annotations: readonly FindingBaselineAnnotation[],
   opts: {
     scanRoot: string;
     indent?: string;
     maxRows?: number;
   },
 ): FindingsTableFormatResult {
-  if (findings.length !== baselineStatus.length) {
-    throw new Error("baselineStatus length must match findings length");
+  if (findings.length !== annotations.length) {
+    throw new Error("annotations length must match findings length");
   }
   const indent = opts.indent ?? "  ";
   const maxRows = opts.maxRows ?? Number.POSITIVE_INFINITY;
@@ -175,7 +182,7 @@ export function formatVerifyFindingsTable(
     return { text: `${indent}(no findings)`, shown: 0, omitted: 0, total: 0 };
   }
 
-  const pairs = findings.map((f, i) => ({ f, inBaseline: baselineStatus[i]! }));
+  const pairs = findings.map((f, i) => ({ f, ann: annotations[i]! }));
   const sorted = pairs.slice().sort((a, b) => {
     const pd = PRI_RANK[a.f.priority] - PRI_RANK[b.f.priority];
     if (pd !== 0) return pd;
@@ -190,12 +197,13 @@ export function formatVerifyFindingsTable(
     Number.isFinite(maxRows) && maxRows > 0 ? sorted.slice(0, Math.floor(maxRows)) : sorted;
   const omitted = sorted.length - capped.length;
   const headers = [...VERIFY_HEADERS];
-  const data = capped.map(({ f, inBaseline }) => [
+  const data = capped.map(({ f, ann }) => [
     f.priority,
     f.severity,
+    ann.disposition ?? f.status,
     locationCell(f, opts.scanRoot),
     f.algorithm ?? "",
-    inBaseline ? "✓" : "✗",
+    ann.in_baseline ? "✓" : "✗",
   ]);
   const widths = headers.map((h, i) => {
     let w = h.length;
@@ -207,7 +215,7 @@ export function formatVerifyFindingsTable(
   const header = indent + padRow(headers, widths);
   const rule = indent + widths.map((w) => "─".repeat(w)).join("──");
   const body = data.map((row, rowIdx) => {
-    const inBaseline = capped[rowIdx]!.inBaseline;
+    const inBaseline = capped[rowIdx]!.ann.in_baseline;
     return (
       indent +
       padRow(row, widths, (col, plain) => {

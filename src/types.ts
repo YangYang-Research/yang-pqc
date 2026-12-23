@@ -65,6 +65,8 @@ export interface CbomFinding {
   found: string;
   /** Set to `open` at scan time; updated in Yang Studio after CBOM upload. */
   status: FindingWorkflowStatus;
+  /** ISO-8601 end of accepted-risk disposition; Studio sets for `accepted_risk` only. */
+  status_expires_at?: string | null;
 }
 
 export interface ScanSummary {
@@ -86,8 +88,18 @@ export interface ScanResult {
   findings: CbomFinding[];
 }
 
+/** Per-finding verify outcome against baseline slots. */
+export interface FindingBaselineAnnotation {
+  in_baseline: boolean;
+  /** Baseline slot `status` when mapped (incl. `resolved` regression). */
+  disposition: BaselineSlot["status"] | null;
+  status_expires_at?: string | null;
+}
+
 export interface VerifyFinding extends CbomFinding {
   in_baseline: boolean;
+  /** Workflow status from scan export before verify overlay. */
+  scan_status: FindingWorkflowStatus;
 }
 
 /** Auto-saved under `yang-pqc-workspace/verify/ypqc-verify-*.json`. */
@@ -106,14 +118,24 @@ export interface VerifyResult {
   findings: VerifyFinding[];
 }
 
-/** Per-file fingerprint counts inside a baseline file. */
-export type InventoryBaselineCounts = Record<string, Record<string, number>>;
+export interface BaselineSlot {
+  path: string;
+  fingerprint: string;
+  status: Extract<FindingWorkflowStatus, "resolved" | "accepted_risk" | "false_positive">;
+  status_expires_at?: string | null;
+}
 
-/** On-disk baseline; \`verify\` reads \`policy\` and rescans with that pack. */
+/** On-disk baseline (`version: 1`, reviewed finding slots). */
 export interface InventoryBaselineFile {
   version: 1;
   policy: string;
-  counts: InventoryBaselineCounts;
+  slots: BaselineSlot[];
+}
+
+export interface InventoryBaseline {
+  version: 1;
+  policy: string;
+  slots: BaselineSlot[];
 }
 
 export interface ScanReporter {

@@ -44,14 +44,15 @@ test("ypqcAutoVerifyReportPath uses yang-pqc-workspace/verify with ypqc-verify p
   );
 });
 
-test("ypqcAutoBaselinePathFromReport mirrors cbom report name under baseline/", () => {
+test("ypqcAutoBaselinePathFromReport uses target slug and new build timestamp", () => {
   const p = ypqcAutoBaselinePathFromReport(
     "/tmp/cwd/yang-pqc-workspace/cbom/ypqc-cbom-my-app-20261222-114530.json",
+    new Date(2026, 11, 23, 21, 5, 0),
     "/tmp/cwd",
   );
   assert.equal(
     p,
-    "/tmp/cwd/yang-pqc-workspace/baseline/ypqc-cbom-baseline-my-app-20261222-114530.json",
+    "/tmp/cwd/yang-pqc-workspace/baseline/ypqc-cbom-baseline-my-app-20261223-210500.json",
   );
 });
 

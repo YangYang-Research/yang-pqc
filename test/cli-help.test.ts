@@ -1,10 +1,22 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const cli = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
+
+/** CLI baseline only accepts reviewed statuses; fresh scans export `open`. */
+function markCbomFindingsResolved(reportPath: string): void {
+  const report = JSON.parse(readFileSync(reportPath, "utf8")) as {
+    findings: Array<{ status?: string }>;
+  };
+  for (const row of report.findings) {
+    row.status = "resolved";
+  }
+  writeFileSync(reportPath, JSON.stringify(report));
+}
 
 function run(args: string[]): string {
   const r = spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
@@ -128,6 +140,7 @@ test("baseline builds from scan report JSON", () => {
     { encoding: "utf8" },
   );
   assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  markCbomFindingsResolved(report);
   const r = spawnSync(process.execPath, [cli, "baseline", "-i", report, "-o", out], {
     encoding: "utf8",
   });
@@ -147,6 +160,7 @@ test("baseline without -o writes under yang-pqc-workspace/baseline", () => {
     { encoding: "utf8" },
   );
   assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  markCbomFindingsResolved(report);
   const r = spawnSync(process.execPath, [cli, "baseline", "-i", report], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr || r.stdout);
   assert.match(r.stdout, /yang-pqc-workspace\/baseline\/ypqc-cbom-baseline-/);

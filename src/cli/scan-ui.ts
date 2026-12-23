@@ -1,8 +1,7 @@
 import { resolve } from "node:path";
 import { displayPathUnderScanRoot } from "../scan/scan-root.js";
 import { formatFindingsTable, formatVerifyFindingsTable } from "./findings-table.js";
-import type { InventoryBaselineCounts } from "../types.js";
-import { markFindingsBaselineStatus } from "../baseline.js";
+import type { FindingBaselineAnnotation } from "../types.js";
 import { defaultFindingsTableMaxRows } from "./table-limit.js";
 import type { CbomFinding, ScanReporter } from "../types.js";
 import type { ScanResult, ScanSummary } from "../types.js";
@@ -562,7 +561,7 @@ export function printVerifyResult(
   reporter: ScanReporter | undefined,
   result: ScanResult,
   added: readonly CbomFinding[],
-  baselineCounts: InventoryBaselineCounts,
+  annotations: readonly FindingBaselineAnnotation[],
   savedReportPath?: string,
 ): void {
   printScanResultHeading(reporter);
@@ -595,8 +594,7 @@ export function printVerifyResult(
     }
   }
 
-  const status = markFindingsBaselineStatus(result.findings, baselineCounts);
-  const table = formatVerifyFindingsTable([...result.findings], status, {
+  const table = formatVerifyFindingsTable([...result.findings], annotations, {
     scanRoot: result.root,
     indent: SECTION_INDENT,
     maxRows: defaultFindingsTableMaxRows(),

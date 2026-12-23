@@ -5,10 +5,10 @@ import { runScan } from "./scan/index.js";
 import { parseGitScanSource } from "./scan/git-clone.js";
 import { parseScanMaxDepth } from "./scan/depth.js";
 import {
-  markFindingsBaselineStatus,
+  evaluateFindingsAgainstBaseline,
+  findingsEligibleForBaseline,
   readBaseline,
   readScanReport,
-  verifyAgainstBaseline,
   writeBaseline,
 } from "./baseline.js";
 import { diffScanResults } from "./diff.js";
@@ -273,9 +273,23 @@ async function main(): Promise<void> {
         ? resolve(outExplicit)
         : ypqcAutoBaselinePathFromReport(reportResolved);
       const report = readScanReport(reportResolved);
-      writeBaseline(outResolved, report.policy_pack, report.findings);
+      const eligible = findingsEligibleForBaseline(report.findings);
+      const skipped = report.findings.length - eligible.length;
+      if (eligible.length === 0) {
+        throw new Error(
+          "No eligible findings in this CBOM report. Set finding `status` in the CBOM before building a baseline — " +
+            "include at least one of: resolved, accepted_risk, false_positive " +
+            "(open and in_progress are not included). " +
+            "Or upload the CBOM in Yang Studio to review findings and publish a baseline quickly.",
+        );
+      }
+      writeBaseline(outResolved, report.policy_pack, eligible);
+      const skipNote =
+        skipped > 0
+          ? ` (${skipped} skipped — only resolved, accepted risk, false positive)`
+          : "";
       console.log(
-        `Wrote baseline with ${report.findings.length} findings (policy ${report.policy_pack}) to ${outResolved}`,
+        `Wrote baseline with ${eligible.length} findings (policy ${report.policy_pack})${skipNote} to ${outResolved}`,
       );
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));
@@ -363,7 +377,10 @@ async function main(): Promise<void> {
     }
 
     reporter.phase(BASELINE_VERIFY_PHASE);
-    const added = verifyAgainstBaseline(result.findings, baseline.counts);
+    const { annotations, added } = evaluateFindingsAgainstBaseline(
+      result.findings,
+      baseline.slots,
+    );
     if (added.length > 0) {
       reporter.phaseFail(
         BASELINE_VERIFY_PHASE,
@@ -388,19 +405,18 @@ async function main(): Promise<void> {
           ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
           : reportTargetFromScanInput({ tlsUrls });
       const savedVerifyPath = ypqcAutoVerifyReportPath(reportTarget);
-      const inBaseline = markFindingsBaselineStatus(result.findings, baseline.counts);
       const verifyDoc = buildVerifyResult(result, {
         baselineFile: baselineResolved,
         status: added.length === 0 ? "pass" : "fail",
         addedCount: added.length,
-        inBaseline,
+        annotations,
       });
       writeFileSync(savedVerifyPath, renderVerifyJson(verifyDoc));
       printVerifyResult(
         reporter,
         result,
         added,
-        baseline.counts,
+        annotations,
         formatBannerWorkspaceRelativePath(savedVerifyPath),
       );
     } catch (err) {

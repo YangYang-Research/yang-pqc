@@ -22,5 +22,6 @@ jobs:
           node dist/cli.js scan --path fixtures/sample-repo -f sarif -o /tmp/out.sarif
       - name: Verify baseline roundtrip
         run: |
+          node -e "const fs=require('fs');const p='/tmp/cbom.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));for (const f of j.findings) f.status='false_positive';fs.writeFileSync(p,JSON.stringify(j));"
           node dist/cli.js baseline -i /tmp/cbom.json -o /tmp/baseline.json
           node dist/cli.js verify -p fixtures/sample-repo -b /tmp/baseline.json
