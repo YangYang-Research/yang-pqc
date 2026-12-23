@@ -56,6 +56,10 @@ Aligned rule sets for NIST, CNSA, PCI, EU, and Yang compliance — so the same i
 | `mozilla-intermediate-tls` | 4 | Mozilla Intermediate TLS configuration hygiene |
 | `pqc-inventory-positive` | 6 | Informational markers when post-quantum crypto is present |
 
+## CI and Git workflow
+
+`scan` / `verify` write JSON; your pipeline script gates pass/fail — see [INTEGRATION.md](INTEGRATION.md).
+
 ## Contribution
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, project rules, and the pull request checklist.

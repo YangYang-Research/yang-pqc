@@ -105,12 +105,13 @@ test("scan without path prints usage like scan -h", () => {
   assert.equal(bare.stdout, help.stdout);
 });
 
-test("scan --path accepts repository path", () => {
+test("scan --path exits 0 when fixture has findings (gate is CI script)", () => {
   const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/sample-repo");
   const r = spawnSync(process.execPath, [cli, "scan", "--path", fixture], {
     encoding: "utf8",
   });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.match(r.stderr, /\[FAIL\]|Fail/);
 });
 
 test("scan rejects bare positional path", () => {

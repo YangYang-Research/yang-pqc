@@ -392,7 +392,6 @@ async function main(): Promise<void> {
         BASELINE_VERIFY_PHASE,
         `${added.length} new finding${added.length === 1 ? "" : "s"}`,
       );
-      process.exitCode = 1;
     } else {
       reporter.phaseDone(
         BASELINE_VERIFY_PHASE,
@@ -410,7 +409,10 @@ async function main(): Promise<void> {
         : filesystemScan
           ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
           : reportTargetFromScanInput({ tlsUrls });
-      const savedVerifyPath = ypqcAutoVerifyReportPath(reportTarget);
+      const verifyOutExplicit = flagStr(flags, "output") ?? flagStr(flags, "o");
+      const savedVerifyPath = verifyOutExplicit
+        ? resolve(verifyOutExplicit)
+        : ypqcAutoVerifyReportPath(reportTarget);
       const verifyDoc = buildVerifyResult(result, {
         baselineFile: baselineResolved,
         status: added.length === 0 ? "pass" : "fail",
@@ -545,6 +547,7 @@ async function main(): Promise<void> {
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));
       process.exitCode = 1;
+      return;
     }
     return;
   }
