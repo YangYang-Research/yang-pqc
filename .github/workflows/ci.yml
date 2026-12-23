@@ -20,7 +20,7 @@ jobs:
         run: |
           node dist/cli.js scan --path fixtures/sample-repo -f json -o /tmp/cbom.json
           node dist/cli.js scan --path fixtures/sample-repo -f sarif -o /tmp/out.sarif
-      - name: Verify snapshot roundtrip
+      - name: Verify baseline roundtrip
         run: |
-          node dist/cli.js snapshot -c -p fixtures/sample-repo -o /tmp/snap.json
-          node dist/cli.js verify -p fixtures/sample-repo -s /tmp/snap.json
+          node dist/cli.js baseline -i /tmp/cbom.json -o /tmp/baseline.json
+          node dist/cli.js verify -p fixtures/sample-repo -b /tmp/baseline.json

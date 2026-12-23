@@ -61,6 +61,8 @@ export interface CbomFinding {
   pqc_posture?: string;
   confidence?: "catalog" | "heuristic";
   fingerprint: string;
+  /** ISO-8601 when this finding was detected in this scan export. */
+  found: string;
   /** Set to `open` at scan time; updated in Yang Studio after CBOM upload. */
   status: FindingWorkflowStatus;
 }
@@ -84,14 +86,34 @@ export interface ScanResult {
   findings: CbomFinding[];
 }
 
-/** Per-file fingerprint counts inside a snapshot file. */
-export type InventorySnapshotCounts = Record<string, Record<string, number>>;
+export interface VerifyFinding extends CbomFinding {
+  in_baseline: boolean;
+}
 
-/** On-disk snapshot (`snapshot -c`); `verify` reads `policy` and rescans with that pack. */
-export interface InventorySnapshotFile {
+/** Auto-saved under `yang-pqc-workspace/verify/ypqc-verify-*.json`. */
+export interface VerifyResult {
+  schema_version: 1;
+  report_kind: "verify";
+  tool: { name: string; version: string };
+  scanned_at: string;
+  duration_ms: number;
+  root: string;
+  policy_pack: string;
+  baseline_file: string;
+  status: "pass" | "fail";
+  added_count: number;
+  summary: ScanSummary;
+  findings: VerifyFinding[];
+}
+
+/** Per-file fingerprint counts inside a baseline file. */
+export type InventoryBaselineCounts = Record<string, Record<string, number>>;
+
+/** On-disk baseline; \`verify\` reads \`policy\` and rescans with that pack. */
+export interface InventoryBaselineFile {
   version: 1;
   policy: string;
-  counts: InventorySnapshotCounts;
+  counts: InventoryBaselineCounts;
 }
 
 export interface ScanReporter {

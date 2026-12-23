@@ -1,19 +1,27 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { runScan } from "./scan/index.js";
 import { parseGitScanSource } from "./scan/git-clone.js";
 import { parseScanMaxDepth } from "./scan/depth.js";
-import { writeSnapshot, readSnapshot, verifyAgainstSnapshot } from "./snapshot.js";
+import {
+  markFindingsBaselineStatus,
+  readBaseline,
+  readScanReport,
+  verifyAgainstBaseline,
+  writeBaseline,
+} from "./baseline.js";
 import { diffScanResults } from "./diff.js";
 import { currentVersion, runUpdate } from "./cli/update.js";
 import {
+  BASELINE_VERIFY_PHASE,
   buildDiscoverySteps,
   createScanReporter,
   printScanBanner,
   printScanSummary,
   printScanResultFailed,
   printScanResultHeading,
+  printVerifyResult,
 } from "./cli/scan-ui.js";
 import { getDefaultPolicyPack } from "./cli/policy-config.js";
 import {
@@ -24,16 +32,21 @@ import {
   runPolicyShow,
 } from "./cli/policy-cmd.js";
 import { scanUsage } from "./cli/scan-cmd.js";
-import { snapshotUsage } from "./cli/snapshot-cmd.js";
+import { baselineUsage } from "./cli/baseline-cmd.js";
 import { verifyUsage } from "./cli/verify-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
 import { collectScanUrls } from "./cli/url-flags.js";
 import {
+  bannerWorkspaceFolder,
   ensureYangPqcWorkspace,
+  formatBannerWorkspaceRelativePath,
   GIT_SCAN_BANNER_PATH,
-  WORKSPACE_BANNER_PATH,
+  reportTargetFromScanInput,
+  ypqcAutoBaselinePathFromReport,
   ypqcAutoReportPath,
+  ypqcAutoVerifyReportPath,
 } from "./cli/auto-report.js";
+import { buildVerifyResult, renderVerifyJson } from "./report/verify-json.js";
 import { printCliBanner } from "./cli/banner.js";
 import { rootUsage } from "./cli/root-usage.js";
 import {
@@ -95,11 +108,12 @@ function parseArgs(argv: string[]): {
       } else if (key === "g" && next) {
         flags.set("git", next);
         i++;
-      } else if (key === "s" && next) {
-        flags.set("snapshot", next);
+      } else if (key === "i" && next) {
+        flags.set("input", next);
         i++;
-      } else if (key === "c") {
-        flags.set("create", true);
+      } else if (key === "b" && next) {
+        flags.set("baseline", next);
+        i++;
       } else if (key === "h") {
         flags.set("help", true);
       }
@@ -151,8 +165,15 @@ async function main(): Promise<void> {
       scanUsage();
       return;
     }
+    if (cmd === "baseline") {
+      baselineUsage();
+      return;
+    }
     if (cmd === "snapshot") {
-      snapshotUsage();
+      console.error(
+        "The snapshot command was renamed to baseline. Use: yang-pqc baseline -i <report.json> -o <baseline.json>",
+      );
+      baselineUsage();
       return;
     }
     if (cmd === "verify") {
@@ -223,44 +244,43 @@ async function main(): Promise<void> {
   }
 
   if (cmd === "snapshot") {
+    console.error(
+      "The snapshot command was renamed to baseline. Use: yang-pqc baseline -i <report.json> -o <baseline.json>",
+    );
+    baselineUsage();
+    process.exitCode = 1;
+    return;
+  }
+
+  if (cmd === "baseline") {
     if (positional.length > 0) {
-      snapshotUsage();
+      baselineUsage();
       process.exitCode = 1;
       return;
     }
-    const create = flags.get("create") === true;
-    const scanPath = flagStr(flags, "path");
-    const out = flagStr(flags, "o") ?? flagStr(flags, "output");
-    if (!create || !scanPath || !out) {
-      snapshotUsage();
-      if (create || scanPath || out) process.exitCode = 1;
+    const reportPath = flagStr(flags, "input") ?? flagStr(flags, "report");
+    const outExplicit = flagStr(flags, "o") ?? flagStr(flags, "output");
+    if (!reportPath) {
+      baselineUsage();
+      if (outExplicit) process.exitCode = 1;
       return;
     }
-    const policy = resolvePolicyPack(flags);
-    const maxDepth = resolveScanMaxDepthFlag(flags);
-    if (maxDepth === undefined) {
-      snapshotUsage();
+    printCliBanner("baseline");
+    try {
+      const reportResolved = resolve(reportPath);
+      ensureYangPqcWorkspace();
+      const outResolved = outExplicit
+        ? resolve(outExplicit)
+        : ypqcAutoBaselinePathFromReport(reportResolved);
+      const report = readScanReport(reportResolved);
+      writeBaseline(outResolved, report.policy_pack, report.findings);
+      console.log(
+        `Wrote baseline with ${report.findings.length} findings (policy ${report.policy_pack}) to ${outResolved}`,
+      );
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
       process.exitCode = 1;
-      return;
     }
-    const root = resolve(scanPath);
-    const excludeGlobs = collectExcludeGlobs(flags);
-
-    printScanBanner({
-      version: currentVersion(),
-      workingFolder: WORKSPACE_BANNER_PATH,
-      root,
-      policy,
-    });
-
-    const result = await runScan({
-      root,
-      policyPack: policy,
-      maxDepth,
-      excludeGlobs,
-    });
-    writeSnapshot(resolve(out), policy, result.findings);
-    console.log(`Wrote ${result.findings.length} findings to ${out}`);
     return;
   }
 
@@ -271,10 +291,21 @@ async function main(): Promise<void> {
       return;
     }
     const scanPath = flagStr(flags, "path");
-    const snapshotFile = flagStr(flags, "snapshot");
-    if (!scanPath || !snapshotFile) {
+    const gitSource = flagStr(flags, "git");
+    const tlsUrls = collectScanUrls(flags);
+    const baselineFile = flagStr(flags, "baseline");
+    if (scanPath && gitSource) {
+      console.error("Use either --path/-p or --git/-g, not both.");
+      process.exitCode = 1;
+      return;
+    }
+    if (!baselineFile) {
       verifyUsage();
-      if (scanPath || snapshotFile) process.exitCode = 1;
+      if (scanPath || gitSource || tlsUrls.length > 0) process.exitCode = 1;
+      return;
+    }
+    if (!scanPath && tlsUrls.length === 0 && !gitSource) {
+      verifyUsage();
       return;
     }
     const maxDepth = resolveScanMaxDepthFlag(flags);
@@ -283,35 +314,98 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    const root = resolve(scanPath);
-    const snapshotResolved = resolve(snapshotFile);
-    const snapshot = readSnapshot(snapshotResolved);
+    const root = resolve(scanPath ?? process.cwd());
+    const baselineResolved = resolve(baselineFile);
+    const baseline = readBaseline(baselineResolved);
     const excludeGlobs = collectExcludeGlobs(flags);
+    const filesystemScan = Boolean(scanPath || gitSource);
+    const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
+    if (gitSource) ensureYangPqcWorkspace();
 
+    const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
     printScanBanner({
       version: currentVersion(),
-      workingFolder: WORKSPACE_BANNER_PATH,
-      root,
-      snapshot: snapshotResolved,
-      policy: snapshot.policy,
+      workingFolder: bannerWorkspaceFolder(),
+      ...(urlOnlyTls
+        ? { url: tlsUrls.join(", ") }
+        : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
+      baseline: formatBannerWorkspaceRelativePath(baselineResolved),
+      policy: baseline.policy,
+      repo,
     });
 
-    const result = await runScan({
-      root,
-      policyPack: snapshot.policy,
-      maxDepth,
-      excludeGlobs,
+    const reporter = createScanReporter({
+      scanRoot: root,
+      discoverySteps: buildDiscoverySteps({
+        git: Boolean(gitSource),
+        walk: filesystemScan,
+        tls: tlsUrls.length > 0,
+      }),
     });
-    const added = verifyAgainstSnapshot(result.findings, snapshot.counts);
+
+    let result;
+    try {
+      result = await runScan({
+        root,
+        policyPack: baseline.policy,
+        maxDepth,
+        excludeGlobs,
+        tlsUrls: tlsUrls.length ? tlsUrls : undefined,
+        filesystemScan,
+        gitSource,
+        reporter,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      printScanResultFailed(message);
+      process.exitCode = 1;
+      return;
+    }
+
+    reporter.phase(BASELINE_VERIFY_PHASE);
+    const added = verifyAgainstBaseline(result.findings, baseline.counts);
     if (added.length > 0) {
-      console.error(`New PQC findings (${added.length}):`);
-      for (const f of added) {
-        const loc = f.location.line ? `${f.location.path}:${f.location.line}` : f.location.path;
-        console.error(`  ${f.rule_id} ${loc}`);
-      }
+      reporter.phaseFail(
+        BASELINE_VERIFY_PHASE,
+        `${added.length} new finding${added.length === 1 ? "" : "s"}`,
+      );
       process.exitCode = 1;
     } else {
-      console.log(`OK — ${result.findings.length} findings match snapshot`);
+      reporter.phaseDone(
+        BASELINE_VERIFY_PHASE,
+        result.findings.length,
+        "match baseline",
+      );
+    }
+
+    try {
+      ensureYangPqcWorkspace();
+      const reportTarget = gitSource
+        ? reportTargetFromScanInput({
+            gitRepoName: parseGitScanSource(gitSource).repo,
+          })
+        : filesystemScan
+          ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
+          : reportTargetFromScanInput({ tlsUrls });
+      const savedVerifyPath = ypqcAutoVerifyReportPath(reportTarget);
+      const inBaseline = markFindingsBaselineStatus(result.findings, baseline.counts);
+      const verifyDoc = buildVerifyResult(result, {
+        baselineFile: baselineResolved,
+        status: added.length === 0 ? "pass" : "fail",
+        addedCount: added.length,
+        inBaseline,
+      });
+      writeFileSync(savedVerifyPath, renderVerifyJson(verifyDoc));
+      printVerifyResult(
+        reporter,
+        result,
+        added,
+        baseline.counts,
+        formatBannerWorkspaceRelativePath(savedVerifyPath),
+      );
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exitCode = 1;
     }
     return;
   }
@@ -364,7 +458,7 @@ async function main(): Promise<void> {
     const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
     printScanBanner({
       version: currentVersion(),
-      workingFolder: WORKSPACE_BANNER_PATH,
+      workingFolder: bannerWorkspaceFolder(),
       ...(urlOnlyTls
         ? { url: tlsUrls.join(", ") }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
@@ -411,7 +505,14 @@ async function main(): Promise<void> {
         process.stdout.write(renderScanOutput(result, format));
       } else {
         ensureYangPqcWorkspace();
-        const savedReportPath = ypqcAutoReportPath();
+        const reportTarget = gitSource
+          ? reportTargetFromScanInput({
+              gitRepoName: parseGitScanSource(gitSource).repo,
+            })
+          : filesystemScan
+            ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
+            : reportTargetFromScanInput({ tlsUrls });
+        const savedReportPath = ypqcAutoReportPath(reportTarget);
         writeFileSync(savedReportPath, renderScanOutput(result, "json"));
         printScanResultHeading(reporter);
         printScanSummary(result, {

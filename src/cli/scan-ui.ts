@@ -1,8 +1,10 @@
 import { resolve } from "node:path";
 import { displayPathUnderScanRoot } from "../scan/scan-root.js";
-import { formatFindingsTable } from "./findings-table.js";
+import { formatFindingsTable, formatVerifyFindingsTable } from "./findings-table.js";
+import type { InventoryBaselineCounts } from "../types.js";
+import { markFindingsBaselineStatus } from "../baseline.js";
 import { defaultFindingsTableMaxRows } from "./table-limit.js";
-import type { ScanReporter } from "../types.js";
+import type { CbomFinding, ScanReporter } from "../types.js";
 import type { ScanResult, ScanSummary } from "../types.js";
 
 const DIM = process.stderr.isTTY ? "\x1b[2m" : "";
@@ -69,7 +71,7 @@ export function printScanBanner(opts: {
   /** GitHub remote when scanning with `-g/--git`. */
   repo?: string;
   /** Snapshot JSON when running `verify`. */
-  snapshot?: string;
+  baseline?: string;
 }): void {
   err();
   for (const line of bannerFrame(opts.version)) {
@@ -82,7 +84,7 @@ export function printScanBanner(opts: {
   if (opts.repo) err(`${BOLD}Repo${RESET}            ${opts.repo}`);
   if (opts.url) err(`${BOLD}Url${RESET}             ${opts.url}`);
   else if (opts.root !== undefined) err(`${BOLD}Path${RESET}            ${opts.root}`);
-  if (opts.snapshot) err(`${BOLD}Snapshot${RESET}        ${opts.snapshot}`);
+  if (opts.baseline) err(`${BOLD}Baseline${RESET}        ${opts.baseline}`);
   err(`${BOLD}Policy${RESET}          ${opts.policy}`);
   err();
 }
@@ -181,6 +183,9 @@ function isDiscoveryPhase(phaseId: string, discoverySteps: readonly string[]): b
 
 const POST_PROCESS_PHASE = "post-process";
 
+/** `verify` command only — compared to baseline after post-process. */
+export const BASELINE_VERIFY_PHASE = "baseline-verify";
+
 function scanPhaseActiveLabel(phaseId: string): string {
   return SCAN_PHASE_ACTIVE[phaseId] ?? phaseId;
 }
@@ -229,6 +234,7 @@ export function createScanReporter(opts: {
   let discoverySectionOpen = false;
   let scanSectionOpen = false;
   let processingSectionOpen = false;
+  let verifySectionOpen = false;
 
   const writeProgressLine = (fullPath: string): void => {
     if (!process.stderr.isTTY) return;
@@ -273,8 +279,15 @@ export function createScanReporter(opts: {
   const openProcessingSection = (): void => {
     if (processingSectionOpen) return;
     err();
-    err(`${BOLD}Processing${RESET}`);
+    err(`${BOLD}Post-Processing${RESET}`);
     processingSectionOpen = true;
+  };
+
+  const openVerifySection = (): void => {
+    if (verifySectionOpen) return;
+    err();
+    err(`${BOLD}Verify${RESET}`);
+    verifySectionOpen = true;
   };
 
   return {
@@ -296,6 +309,12 @@ export function createScanReporter(opts: {
       if (phaseId === POST_PROCESS_PHASE) {
         openProcessingSection();
         err(`${SECTION_INDENT}${GREEN}[→]${RESET} Deduplicating findings...`);
+        return;
+      }
+
+      if (phaseId === BASELINE_VERIFY_PHASE) {
+        openVerifySection();
+        err(`${SECTION_INDENT}${GREEN}[→]${RESET} Verifying against baseline...`);
         return;
       }
 
@@ -335,6 +354,15 @@ export function createScanReporter(opts: {
         return;
       }
 
+      if (phaseId === BASELINE_VERIFY_PHASE) {
+        const unit = `${findingCount} finding${findingCount === 1 ? "" : "s"}`;
+        const extra = detail ? ` ${DIM}— ${detail}${RESET}` : "";
+        err(
+          `${SECTION_INDENT}${GREEN}[✓]${RESET} Baseline verify complete ${DIM}— ${unit}${RESET}${extra}${ms}`,
+        );
+        return;
+      }
+
       const n = scanPhaseIndex(phaseId);
       const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
       const unit = `${findingCount} raw hit${findingCount === 1 ? "" : "s"}`;
@@ -365,6 +393,12 @@ export function createScanReporter(opts: {
       if (phaseId === POST_PROCESS_PHASE) {
         openProcessingSection();
         err(`${SECTION_INDENT}${RED}[✗]${RESET} Deduplicate failed${tail}`);
+        return;
+      }
+
+      if (phaseId === BASELINE_VERIFY_PHASE) {
+        openVerifySection();
+        err(`${SECTION_INDENT}${RED}[✗]${RESET} Baseline verify failed${tail}`);
         return;
       }
 
@@ -521,5 +555,67 @@ export function printScanSummary(
 ): void {
   for (const line of formatScanSummary(result, opts).split("\n")) {
     err(line);
+  }
+}
+
+export function printVerifyResult(
+  reporter: ScanReporter | undefined,
+  result: ScanResult,
+  added: readonly CbomFinding[],
+  baselineCounts: InventoryBaselineCounts,
+  savedReportPath?: string,
+): void {
+  printScanResultHeading(reporter);
+  const time =
+    result.duration_ms != null
+      ? ` ${DIM}·${RESET} ${formatScanDuration(result.duration_ms)}`
+      : "";
+
+  if (added.length === 0) {
+    const n = result.findings.length;
+    const unit = `${n} finding${n === 1 ? "" : "s"}`;
+    if (process.stderr.isTTY) {
+      err(
+        `${SECTION_INDENT}${GREEN}[✓]${RESET} Pass ${DIM}—${RESET} ${unit} match baseline${time}`,
+      );
+    } else {
+      err(
+        `${SECTION_INDENT}[PASS] Pass - ${unit} match baseline${result.duration_ms != null ? ` · ${formatScanDuration(result.duration_ms)}` : ""}`,
+      );
+    }
+  } else {
+    const n = added.length;
+    const unit = `${n} new finding${n === 1 ? "" : "s"}`;
+    if (process.stderr.isTTY) {
+      err(`${SECTION_INDENT}${RED}[✗]${RESET} Fail ${DIM}—${RESET} ${unit}${time}`);
+    } else {
+      err(
+        `${SECTION_INDENT}[FAIL] Fail - ${unit}${result.duration_ms != null ? ` · ${formatScanDuration(result.duration_ms)}` : ""}`,
+      );
+    }
+  }
+
+  const status = markFindingsBaselineStatus(result.findings, baselineCounts);
+  const table = formatVerifyFindingsTable([...result.findings], status, {
+    scanRoot: result.root,
+    indent: SECTION_INDENT,
+    maxRows: defaultFindingsTableMaxRows(),
+  });
+  err("");
+  for (const line of table.text.split("\n")) {
+    err(line);
+  }
+  if (table.omitted > 0) {
+    err("");
+    err(
+      `${SECTION_INDENT}${DIM}Shown ${table.shown} of ${table.total} findings (highest priority first).${RESET}`,
+    );
+  }
+  if (savedReportPath) {
+    const savedLine = process.stderr.isTTY
+      ? `${SECTION_INDENT}${GREEN}[→]${RESET} Report saved: ${savedReportPath}`
+      : `${SECTION_INDENT}Report saved: ${savedReportPath}`;
+    err("");
+    err(savedLine);
   }
 }

@@ -37,7 +37,7 @@ Fetching GitHub archives (`-g/--git`) and TLS probes (`-u/--url`) contact third-
 
 ## Operator hygiene
 
-- Do not commit secrets, `.pqc-snapshot.json` from production if it embeds sensitive paths, or `yang-pqc-workspace/` artifacts into public repos unless intended.
+- Do not commit secrets, production baseline JSON if it embeds sensitive paths, or `yang-pqc-workspace/` artifacts into public repos unless intended.
 - Use `gh` with least privilege for private `-g/--git` access.
 - Treat scan output like security-sensitive data; restrict who can read SARIF/CBOM exports.
 

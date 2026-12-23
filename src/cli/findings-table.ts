@@ -8,6 +8,7 @@ const COLOR =
         bold: "\x1b[1m",
         dim: "\x1b[2m",
         red: "\x1b[31m",
+        green: "\x1b[32m",
         yellow: "\x1b[33m",
         cyan: "\x1b[36m",
       }
@@ -141,6 +142,86 @@ export interface FindingsTableFormatResult {
   shown: number;
   omitted: number;
   total: number;
+}
+
+const VERIFY_HEADERS = ["Priority", "Severity", "Location", "Algorithm", "Baseline"] as const;
+const VERIFY_COL_MAX = [8, 8, 64, 24, 8];
+const VERIFY_SEVERITY_COL = 1;
+const VERIFY_BASELINE_COL = 4;
+
+function colorBaselineMark(inBaseline: boolean): string {
+  const mark = inBaseline ? "✓" : "✗";
+  if (!COLOR) return mark;
+  return inBaseline
+    ? `${COLOR.green}${mark}${COLOR.reset}`
+    : `${COLOR.red}${mark}${COLOR.reset}`;
+}
+
+export function formatVerifyFindingsTable(
+  findings: CbomFinding[],
+  baselineStatus: readonly boolean[],
+  opts: {
+    scanRoot: string;
+    indent?: string;
+    maxRows?: number;
+  },
+): FindingsTableFormatResult {
+  if (findings.length !== baselineStatus.length) {
+    throw new Error("baselineStatus length must match findings length");
+  }
+  const indent = opts.indent ?? "  ";
+  const maxRows = opts.maxRows ?? Number.POSITIVE_INFINITY;
+  if (findings.length === 0) {
+    return { text: `${indent}(no findings)`, shown: 0, omitted: 0, total: 0 };
+  }
+
+  const pairs = findings.map((f, i) => ({ f, inBaseline: baselineStatus[i]! }));
+  const sorted = pairs.slice().sort((a, b) => {
+    const pd = PRI_RANK[a.f.priority] - PRI_RANK[b.f.priority];
+    if (pd !== 0) return pd;
+    const sd = (SEV_RANK[a.f.severity] ?? 9) - (SEV_RANK[b.f.severity] ?? 9);
+    if (sd !== 0) return sd;
+    const pa = a.f.location.path;
+    const pb = b.f.location.path;
+    if (pa !== pb) return pa.localeCompare(pb);
+    return (a.f.location.line ?? 0) - (b.f.location.line ?? 0);
+  });
+  const capped =
+    Number.isFinite(maxRows) && maxRows > 0 ? sorted.slice(0, Math.floor(maxRows)) : sorted;
+  const omitted = sorted.length - capped.length;
+  const headers = [...VERIFY_HEADERS];
+  const data = capped.map(({ f, inBaseline }) => [
+    f.priority,
+    f.severity,
+    locationCell(f, opts.scanRoot),
+    f.algorithm ?? "",
+    inBaseline ? "✓" : "✗",
+  ]);
+  const widths = headers.map((h, i) => {
+    let w = h.length;
+    for (const row of data) {
+      w = Math.max(w, row[i]?.length ?? 0);
+    }
+    return Math.min(VERIFY_COL_MAX[i] ?? 48, w);
+  });
+  const header = indent + padRow(headers, widths);
+  const rule = indent + widths.map((w) => "─".repeat(w)).join("──");
+  const body = data.map((row, rowIdx) => {
+    const inBaseline = capped[rowIdx]!.inBaseline;
+    return (
+      indent +
+      padRow(row, widths, (col, plain) => {
+        if (col === VERIFY_SEVERITY_COL) return colorSeverity(plain);
+        if (col === VERIFY_BASELINE_COL) return colorBaselineMark(inBaseline);
+        return plain;
+      })
+    );
+  });
+  const lines = [header, rule, ...body];
+  if (omitted > 0) {
+    lines.push(`${indent}… +${omitted} more finding${omitted === 1 ? "" : "s"}`);
+  }
+  return { text: lines.join("\n"), shown: capped.length, omitted, total: sorted.length };
 }
 
 export function formatFindingsTable(

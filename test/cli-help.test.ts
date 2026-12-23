@@ -106,31 +106,50 @@ test("scan rejects bare positional path", () => {
   assert.match(r.stdout, /--path/);
 });
 
-test("snapshot without -c prints usage like snapshot -h", () => {
-  const bare = spawnSync(process.execPath, [cli, "snapshot"], { encoding: "utf8" });
-  const help = spawnSync(process.execPath, [cli, "snapshot", "-h"], { encoding: "utf8" });
+test("baseline without flags prints usage like baseline -h", () => {
+  const bare = spawnSync(process.execPath, [cli, "baseline"], { encoding: "utf8" });
+  const help = spawnSync(process.execPath, [cli, "baseline", "-h"], { encoding: "utf8" });
   assert.equal(bare.status, 0, bare.stderr || bare.stdout);
   assert.equal(help.status, 0, help.stderr || help.stdout);
   assert.equal(bare.stdout, help.stdout);
-  assert.match(help.stdout, /Yang-PQC - CBOM \/ PQC Inventory Snapshot/);
-  assert.match(help.stdout, /-c, --create/);
+  assert.match(help.stdout, /Yang-PQC - CBOM \/ PQC Inventory Baseline/);
+  assert.match(help.stdout, /-i, --input/);
   assert.match(help.stdout, /-o, --output/);
-  assert.match(help.stdout, /-p, --path/);
+  assert.match(help.stdout, /yang-pqc-workspace\/baseline/);
 });
 
-test("snapshot -c requires -p and shows figlet banner", () => {
+test("baseline builds from scan report JSON", () => {
   const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/sample-repo");
-  const out = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-snapshot-out.json");
-  const r = spawnSync(
+  const report = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-baseline-report.json");
+  const out = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-baseline-out.json");
+  const scan = spawnSync(
     process.execPath,
-    [cli, "snapshot", "-c", "-p", fixture, "-o", out],
+    [cli, "scan", "--path", fixture, "-f", "json", "-o", report],
     { encoding: "utf8" },
   );
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const r = spawnSync(process.execPath, [cli, "baseline", "-i", report, "-o", out], {
+    encoding: "utf8",
+  });
   assert.equal(r.status, 0, r.stderr || r.stdout);
-  assert.match(r.stderr, /Yang Post-Quantum Cryptography Scan/);
-  assert.match(r.stderr, /Working folder/);
-  assert.match(r.stderr, /Path\s+.*fixtures\/sample-repo/);
-  assert.match(r.stdout, /Wrote \d+ findings to/);
+  assert.match(r.stdout, /Wrote baseline with \d+ findings/);
+});
+
+test("baseline without -o writes under yang-pqc-workspace/baseline", () => {
+  const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "../fixtures/sample-repo");
+  const report = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../.tmp-baseline-auto-report.json",
+  );
+  const scan = spawnSync(
+    process.execPath,
+    [cli, "scan", "--path", fixture, "-f", "json", "-o", report],
+    { encoding: "utf8" },
+  );
+  assert.equal(scan.status, 0, scan.stderr || scan.stdout);
+  const r = spawnSync(process.execPath, [cli, "baseline", "-i", report], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  assert.match(r.stdout, /yang-pqc-workspace\/baseline\/ypqc-cbom-baseline-/);
 });
 
 test("verify without flags prints usage like verify -h", () => {
@@ -141,7 +160,9 @@ test("verify without flags prints usage like verify -h", () => {
   assert.equal(bare.stdout, help.stdout);
   assert.match(help.stdout, /Yang-PQC - CBOM \/ PQC Inventory Verify/);
   assert.match(help.stdout, /-p, --path/);
-  assert.match(help.stdout, /-s, --snapshot/);
+  assert.match(help.stdout, /-g, --git/);
+  assert.match(help.stdout, /-u, --url/);
+  assert.match(help.stdout, /-b, --baseline/);
 });
 
 test("top-level -h lists commands only", () => {
@@ -149,7 +170,7 @@ test("top-level -h lists commands only", () => {
   assert.match(out, /Commands:/);
   assert.match(out, /scan/);
   assert.match(out, /policy/);
-  assert.match(out, /snapshot/);
+  assert.match(out, /baseline/);
   assert.match(out, /verify/);
   assert.match(out, /\bdiff\b/);
   assert.match(out, /update/);

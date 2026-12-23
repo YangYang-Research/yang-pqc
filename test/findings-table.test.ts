@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatFindingsTable } from "../src/cli/findings-table.js";
+import { formatFindingsTable, formatVerifyFindingsTable } from "../src/cli/findings-table.js";
 import type { CbomFinding } from "../src/types.js";
 
 const stubFinding = (over: Partial<CbomFinding> = {}): CbomFinding => ({
@@ -15,6 +15,8 @@ const stubFinding = (over: Partial<CbomFinding> = {}): CbomFinding => ({
   priority: "P1",
   severity: "high",
   fingerprint: "fp",
+  found: "2026-01-01T00:00:00.000Z",
+  status: "open",
   ...over,
 });
 
@@ -62,4 +64,21 @@ test("formatFindingsTable truncates with maxRows", () => {
   assert.equal(omitted, 3);
   assert.equal(total, 5);
   assert.match(text, /\+3 more findings/);
+});
+
+test("formatVerifyFindingsTable lists baseline column", () => {
+  const a = stubFinding({ algorithm: "HS256", fingerprint: "fp-a" });
+  const b = stubFinding({
+    priority: "P2",
+    severity: "medium",
+    location: { path: "src/b.ts", line: 2 },
+    algorithm: "RS256",
+    fingerprint: "fp-b",
+  });
+  const out = formatVerifyFindingsTable([a, b], [true, false], { scanRoot: "/repo" }).text;
+  assert.match(out, /Priority\s+Severity\s+Location\s+Algorithm\s+Baseline/);
+  assert.match(out, /HS256/);
+  assert.match(out, /RS256/);
+  assert.match(out, /✓/);
+  assert.match(out, /✗/);
 });

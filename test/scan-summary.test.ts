@@ -49,6 +49,8 @@ test("formatScanSummary renders findings table not metric rollup", () => {
     priority: "P1",
     severity: "high",
     fingerprint: "fp",
+    found: "2026-01-01T00:00:00.000Z",
+    status: "open",
   };
   const summary: ScanSummary = {
     total: 1,

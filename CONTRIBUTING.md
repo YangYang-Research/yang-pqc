@@ -23,7 +23,7 @@ npm test
 | `npm test` | Node test runner (`test/**/*.test.ts`) |
 | `node dist/cli.js scan -p fixtures/sample-repo` | Smoke scan against fixture repo |
 
-CI (`.github/workflows/ci.yml`) runs build, tests, a sample scan, and snapshot/verify roundtrip on Ubuntu.
+CI (`.github/workflows/ci.yml`) runs build, tests, a sample scan, baseline from report, and verify on Ubuntu.
 
 ## Project rules
 
