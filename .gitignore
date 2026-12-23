@@ -156,6 +156,9 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
+# graphify knowledge graph (local; regenerate with graphify update)
+graphify-out/
+
 # Local IDE / CLI test config (not for commit)
 .cursor/
 .tmp-*.json
