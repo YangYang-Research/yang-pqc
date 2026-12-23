@@ -1,5 +1,5 @@
 id: sp800-208-firmware
-version: 1
+version: 2
 rules:
   - id: sp208-lms-ok
     category: firmware_sig
@@ -38,10 +38,10 @@ rules:
   - id: sp208-ecdsa-firmware
     category: firmware_sig
     patterns:
-      - "ECDSA.*firmware"
-      - "RSA.*firmware"
-      - "codesign"
-      - "Authenticode"
+      - "ECDSA.{0,120}firmware"
+      - "RSA.{0,120}firmware"
+      - "firmware.{0,120}(ECDSA|RSA|Authenticode)"
+      - "\\bAuthenticode\\b.{0,120}(driver|boot|firmware|UEFI|secure.?boot)"
     post_quantum: shor_broken
     nist_status: deprecated
     recommend: [LMS, XMSS with state management]

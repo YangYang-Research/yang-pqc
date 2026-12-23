@@ -69,9 +69,9 @@
     },
     {
       "path": "packs/sp800-208-firmware.yaml",
-      "version": 1,
-      "sha384": "2b5f2900de20496000ed1886bc414cfc319a04f02e8aa6c6b1aea04c0ba24b8222168e514e56443b7872a80f90555ad1",
-      "bytes": 1173
+      "version": 2,
+      "sha384": "8f9741bd15f80aabe48b6edba2b624d109d45eb05f5ad5d253c9b39e4f449fdef5a058bb6faeca1d7bfa76ebd8f165b1",
+      "bytes": 1271
     },
     {
       "path": "packs/yyng-default.yaml",
