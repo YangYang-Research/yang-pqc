@@ -46,6 +46,7 @@ export async function runPolicyUpdate(json: boolean): Promise<void> {
             file_count: result.files.length,
             files: result.files,
             active_policy_dir: result.activePolicyDir,
+            unchanged: result.unchanged,
           },
           null,
           2,

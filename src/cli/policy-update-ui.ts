@@ -1,5 +1,6 @@
-import { formatScanDuration } from "./scan-ui.js";
+import { formatPolicyCount, policyPackCount } from "../policy/manifest.js";
 import type { PolicySyncHooks, PolicySyncPhase, PolicySyncResult } from "../policy/sync-from-github.js";
+import { formatScanDuration } from "./scan-ui.js";
 
 const DIM = process.stderr.isTTY ? "\x1b[2m" : "";
 const BOLD = process.stderr.isTTY ? "\x1b[1m" : "";
@@ -13,18 +14,23 @@ const POLICY_UPDATE_PHASE_ORDER: PolicySyncPhase[] = ["resolve-manifest", "insta
 const POLICY_UPDATE_TOTAL = POLICY_UPDATE_PHASE_ORDER.length;
 
 const PHASE_ACTIVE: Record<PolicySyncPhase, string> = {
-  "resolve-manifest": "Loading policy.manifest from GitHub",
-  install: "Installing policy files locally",
+  "resolve-manifest": "Loading latest policy.manifest",
+  install: "Updating policy files to latest version",
 };
 
 const PHASE_DONE: Record<PolicySyncPhase, string> = {
-  "resolve-manifest": "policy.manifest loaded",
-  install: "Policy files installed",
+  "resolve-manifest": "Latest policy.manifest loaded",
+  install: "Policy files updated",
 };
 
 const PHASE_FAILED: Record<PolicySyncPhase, string> = {
-  "resolve-manifest": "policy.manifest load failed",
-  install: "Policy install failed",
+  "resolve-manifest": "Latest policy.manifest load failed",
+  install: "Policy update failed",
+};
+
+const PHASE_SECTION: Record<PolicySyncPhase, string> = {
+  "resolve-manifest": "Manifest",
+  install: "Update",
 };
 
 function err(line = ""): void {
@@ -43,17 +49,28 @@ export function createPolicyUpdateStepReporter(): {
   failed: () => boolean;
 } {
   let anyFail = false;
+  const sectionOpen = new Set<PolicySyncPhase>();
+
+  const openSection = (phase: PolicySyncPhase): void => {
+    if (sectionOpen.has(phase)) return;
+    sectionOpen.add(phase);
+    err();
+    err(`${BOLD}${PHASE_SECTION[phase]}${RESET}`);
+  };
 
   const hooks: PolicySyncHooks = {
     onPhaseStart(phase) {
+      openSection(phase);
       err(`${SECTION_INDENT}${stepPrefix(phase)}${GREEN}[→]${RESET} ${PHASE_ACTIVE[phase]}...`);
     },
     onPhaseDone(phase, detail) {
+      openSection(phase);
       const extra = detail ? ` ${DIM}— ${detail}${RESET}` : "";
       err(`${SECTION_INDENT}${stepPrefix(phase)}${GREEN}[✓]${RESET} ${PHASE_DONE[phase]}${extra}`);
     },
     onPhaseFail(phase, message) {
       anyFail = true;
+      openSection(phase);
       const tail = message ? ` ${DIM}— ${message}${RESET}` : "";
       err(`${SECTION_INDENT}${stepPrefix(phase)}${RED}[✗]${RESET} ${PHASE_FAILED[phase]}${tail}`);
     },
@@ -67,9 +84,11 @@ export function createPolicyUpdateStepReporter(): {
       const time = ms > 0 ? ` ${DIM}·${RESET} ${formatScanDuration(ms)}` : "";
       err();
       err(`${BOLD}Result${RESET}`);
-      err(
-        `${SECTION_INDENT}${GREEN}[✓]${RESET} Update complete ${DIM}—${RESET} ${result.files.length} file${result.files.length === 1 ? "" : "s"}${time}`,
-      );
+      const headline = result.unchanged
+        ? `${GREEN}[✓]${RESET} Already up to date`
+        : `${GREEN}[✓]${RESET} Update complete`;
+      const unit = formatPolicyCount(policyPackCount(result.manifest));
+      err(`${SECTION_INDENT}${headline} ${DIM}—${RESET} ${unit}${time}`);
       err(`${SECTION_INDENT}${DIM}Source${RESET}     ${result.repo}@${result.branch}`);
       err(`${SECTION_INDENT}${DIM}Dest${RESET}       ${result.destDir}`);
       err(`${SECTION_INDENT}${DIM}Active${RESET}     ${result.activePolicyDir}`);

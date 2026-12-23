@@ -2,7 +2,10 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { policyDir, userPolicyDir } from "../paths.js";
 import {
+  formatPolicyCount,
+  localPolicyTreeMatchesManifest,
   parsePolicyManifest,
+  policyPackCount,
   POLICY_MANIFEST_FILENAME,
   renderPolicyManifest,
   sha384Hex,
@@ -93,6 +96,8 @@ export interface PolicySyncResult {
   repo: string;
   activePolicyDir: string;
   manifest: PolicyManifest;
+  /** Remote manifest matched local policy; install phase skipped. */
+  unchanged: boolean;
 }
 
 /** Download `policy/` from GitHub into `~/.yang-pqc/policy` (or `YANG_PQC_POLICY_DIR`). */
@@ -112,13 +117,30 @@ export async function syncPolicyFromGitHub(opts?: {
     phase = "resolve-manifest";
     hooks?.onPhaseStart?.(phase);
     const manifest = await fetchPolicyManifest(repo, branch);
-    hooks?.onPhaseDone?.(
-      phase,
-      `${manifest.files.length} file${manifest.files.length === 1 ? "" : "s"}`,
-    );
+    hooks?.onPhaseDone?.(phase, formatPolicyCount(policyPackCount(manifest)));
+
+    const unchanged = localPolicyTreeMatchesManifest(destRoot, manifest);
 
     phase = "install";
     hooks?.onPhaseStart?.(phase);
+
+    if (unchanged) {
+      const paths = manifest.files.map((f) => f.path).sort((a, b) => a.localeCompare(b));
+      hooks?.onPhaseDone?.(
+        phase,
+        `${formatPolicyCount(policyPackCount(manifest))}, up to date`,
+      );
+      return {
+        destDir: destRoot,
+        files: paths,
+        branch,
+        repo,
+        activePolicyDir: policyDir(),
+        manifest,
+        unchanged: true,
+      };
+    }
+
     rmSync(destRoot, { recursive: true, force: true });
     mkdirSync(destRoot, { recursive: true });
     writeFileSync(join(destRoot, POLICY_MANIFEST_FILENAME), renderPolicyManifest(manifest));
@@ -138,7 +160,7 @@ export async function syncPolicyFromGitHub(opts?: {
       return entry.path;
     });
     written.sort((a, b) => a.localeCompare(b));
-    hooks?.onPhaseDone?.(phase, `${written.length} file${written.length === 1 ? "" : "s"}`);
+    hooks?.onPhaseDone?.(phase, formatPolicyCount(policyPackCount(manifest)));
 
     return {
       destDir: destRoot,
@@ -147,6 +169,7 @@ export async function syncPolicyFromGitHub(opts?: {
       repo,
       activePolicyDir: policyDir(),
       manifest,
+      unchanged: false,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

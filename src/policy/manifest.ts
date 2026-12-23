@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parse } from "yaml";
 
@@ -19,6 +19,57 @@ export interface PolicyManifest {
 
 export function sha384Hex(content: string | Buffer): string {
   return createHash("sha384").update(content).digest("hex");
+}
+
+/** Policy packs listed under `packs/*.yaml` in `policy.manifest` (excludes catalog/matrix). */
+export function policyPackCount(manifest: PolicyManifest): number {
+  return manifest.files.filter((f) => f.path.startsWith("packs/") && f.path.endsWith(".yaml")).length;
+}
+
+export function formatPolicyCount(n: number): string {
+  return `${n} polic${n === 1 ? "y" : "ies"}`;
+}
+
+export function policyManifestsEqual(a: PolicyManifest, b: PolicyManifest): boolean {
+  if (a.version !== b.version || a.files.length !== b.files.length) return false;
+  const sort = (files: PolicyManifestFileEntry[]) =>
+    [...files].sort((x, y) => x.path.localeCompare(y.path));
+  const af = sort(a.files);
+  const bf = sort(b.files);
+  for (let i = 0; i < af.length; i++) {
+    const x = af[i]!;
+    const y = bf[i]!;
+    if (
+      x.path !== y.path ||
+      x.version !== y.version ||
+      x.sha384.toLowerCase() !== y.sha384.toLowerCase() ||
+      x.bytes !== y.bytes
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** True when `policyRoot` already matches the remote manifest (manifest file + every listed blob). */
+export function localPolicyTreeMatchesManifest(policyRoot: string, manifest: PolicyManifest): boolean {
+  const manifestPath = join(policyRoot, POLICY_MANIFEST_FILENAME);
+  if (!existsSync(manifestPath)) return false;
+  try {
+    const localManifest = parsePolicyManifest(readFileSync(manifestPath, "utf8"));
+    if (!policyManifestsEqual(localManifest, manifest)) return false;
+  } catch {
+    return false;
+  }
+  for (const entry of manifest.files) {
+    const filePath = join(policyRoot, entry.path);
+    if (!existsSync(filePath)) return false;
+    const buf = readFileSync(filePath);
+    if (buf.length !== entry.bytes || sha384Hex(buf) !== entry.sha384.toLowerCase()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function parsePolicyManifest(raw: string): PolicyManifest {
