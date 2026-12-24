@@ -13,6 +13,42 @@ import { isAllowlistedMatch } from "./allowlist-context.js";
 
 const PATTERNS_PER_RG = 96;
 const FILES_PER_RG = 512;
+/** Stay under Windows CreateProcess 32767; Unix ARG_MAX is larger. */
+const RG_CMDLINE_MAX = 24_000;
+
+function quotedArgLen(s: string): number {
+  return (/[\s"]/.test(s) ? s.length + 2 : s.length) + 1;
+}
+
+function rgCmdlineLen(exe: string, chunk: PatternEntry[], codeFiles: string[]): number {
+  let n = quotedArgLen(exe);
+  for (const a of rgArgs(chunk, codeFiles)) n += quotedArgLen(a);
+  return n;
+}
+
+/** Split file list so `rg` argv stays under the OS command-line limit. */
+export function chunkCodeFilesForRipgrep(
+  exe: string,
+  chunk: PatternEntry[],
+  codeFiles: string[],
+): string[][] {
+  const out: string[][] = [];
+  let batch: string[] = [];
+  for (const file of codeFiles) {
+    const next = batch.concat(file);
+    if (
+      batch.length &&
+      (batch.length >= FILES_PER_RG || rgCmdlineLen(exe, chunk, next) > RG_CMDLINE_MAX)
+    ) {
+      out.push(batch);
+      batch = [file];
+    } else {
+      batch = next;
+    }
+  }
+  if (batch.length) out.push(batch);
+  return out;
+}
 
 function buildFinding(
   rule: PolicyRule,
@@ -190,17 +226,18 @@ export async function scanWithRipgrep(
   const sink = { findings, seenLoc, seenFiles };
 
   const patternBatches = Math.ceil(entries.length / PATTERNS_PER_RG) || 1;
-  const fileBatches = Math.ceil(codeFiles.length / FILES_PER_RG) || 1;
+  const exe = ripgrepExecutable();
 
   for (let off = 0; off < entries.length; off += PATTERNS_PER_RG) {
     const chunk = entries.slice(off, off + PATTERNS_PER_RG);
     const pBatch = Math.floor(off / PATTERNS_PER_RG) + 1;
-    for (let fOff = 0; fOff < codeFiles.length; fOff += FILES_PER_RG) {
-      const fileChunk = codeFiles.slice(fOff, fOff + FILES_PER_RG);
-      const fBatch = Math.floor(fOff / FILES_PER_RG) + 1;
+    const fileChunks = chunkCodeFilesForRipgrep(exe, chunk, codeFiles);
+    const fileBatches = fileChunks.length || 1;
+    for (let fBatch = 0; fBatch < fileChunks.length; fBatch++) {
+      const fileChunk = fileChunks[fBatch]!;
       if (opts.onPath && (patternBatches > 1 || fileBatches > 1)) {
         opts.onPath(
-          `${absRoot.replaceAll("\\", "/")} [rg patterns ${pBatch}/${patternBatches}, files ${fBatch}/${fileBatches}]`,
+          `${absRoot.replaceAll("\\", "/")} [rg patterns ${pBatch}/${patternBatches}, files ${fBatch + 1}/${fileBatches}]`,
         );
       }
       await runRipgrepChunk(absRoot, chunk, fileChunk, opts, sink);
