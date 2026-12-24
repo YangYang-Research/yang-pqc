@@ -67,7 +67,7 @@ export function printScanBanner(opts: {
   /** Target URL(s) for URL-only `-u/--url` (replaces Path line). */
   url?: string;
   policy: string;
-  /** GitHub remote when scanning with `-g/--git`. */
+  /** GitHub/GitLab remote when scanning with `-g/--git`. */
   repo?: string;
   /** Snapshot JSON when running `verify`. */
   baseline?: string;
@@ -149,7 +149,7 @@ function discoveryStepPrefix(phaseId: string, discoverySteps: readonly string[])
 function discoveryPhaseActiveLabel(phaseId: string): string {
   switch (phaseId) {
     case "git-fetch":
-      return "Fetching GitHub repository...";
+      return "Fetching git repository...";
     case "discovery":
       return "Walking repository tree...";
     case "tls-connecting":

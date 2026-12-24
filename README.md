@@ -8,7 +8,7 @@ Discover cryptographic assets, assess post-quantum readiness, and evaluate secur
 
 ## Why teams use it
 
-Shipping crypto is easy to scatter and hard to audit. Yang PQC turns a repository (or a GitHub project, or a TLS endpoint) into a **cryptography bill of materials (CBOM)**: what algorithms show up, where they live, and which policy rules they touch. Security and platform teams use it for PQC readiness reviews, release checks, and evidence for auditors — without maintaining a separate spreadsheet of every JWT library and cipher string.
+Shipping crypto is easy to scatter and hard to audit. Yang PQC turns a repository (or a GitHub/GitLab project, or a TLS endpoint) into a **cryptography bill of materials (CBOM)**: what algorithms show up, where they live, and which policy rules they touch. Security and platform teams use it for PQC readiness reviews, release checks, and evidence for auditors — without maintaining a separate spreadsheet of every JWT library and cipher string.
 
 ## What you get
 

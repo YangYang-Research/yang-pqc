@@ -161,7 +161,7 @@ export interface ScanOptions {
   tlsUrls?: string[];
   /** When false, skip repo discovery and file scanners (URL-only mode). */
   filesystemScan?: boolean;
-  /** GitHub `-g/--git` source; fetched in Discovery before walk. */
+  /** GitHub/GitLab `-g/--git` source; fetched in Discovery before walk. */
   gitSource?: string;
   reporter?: ScanReporter;
 }

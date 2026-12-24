@@ -152,18 +152,22 @@ jobs:
         run: test "$(jq -r '.status' .yang-pqc/verify.json)" = pass
 ```
 
-### 4.3 Scanning another GitHub repo (`-g`)
+### 4.3 Scanning another GitHub or GitLab repo (`-g`)
 
-Public repos: `yang-pqc verify -g org/repo -b .yang-pqc/cbom-baseline.json`
+Public GitHub: `yang-pqc verify -g org/repo -b .yang-pqc/cbom-baseline.json`
 
-Private repos: install [GitHub CLI](https://cli.github.com/) on the runner and authenticate (`gh auth login` or `GH_TOKEN` with `repo` read). Yang PQC uses `gh api` zipball when `gh` is on `PATH`.
+Public GitLab: `yang-pqc verify -g https://gitlab.com/group/project -b .yang-pqc/cbom-baseline.json` (bare `org/repo` stays GitHub). Nested groups: `https://gitlab.com/group/sub/project`.
+
+Private GitHub: install [GitHub CLI](https://cli.github.com/) on the runner and authenticate (`gh auth login` or `GH_TOKEN` with `repo` read). Yang PQC uses `gh api` zipball when `gh` is on `PATH`.
+
+Private GitLab: install [GitLab CLI](https://gitlab.com/gitlab-org/cli) (`glab`) and authenticate. Yang PQC uses `glab api` archive when `glab` is on `PATH`.
 
 ```yaml
 env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 ```
 
-Use a custom ref: `org/repo#feature-branch`.
+Use a custom ref: `org/repo#feature-branch` or `https://gitlab.com/group/project#feature-branch`.
 
 ## 5. Jenkins
 
@@ -288,6 +292,7 @@ Pin upstream policy ref for reproducible updates: `YANG_PQC_POLICY_REF=<commit-s
 | `YANG_PQC_POLICY_DIR` | Override bundled / `~/.yang-pqc/policy` |
 | `YANG_PQC_POLICY_REF` | Commit SHA when running `policy --update` |
 | `GH_TOKEN` / `GITHUB_TOKEN` | GitHub API for private `-g/--git` fetch via `gh` |
+| `GITLAB_TOKEN` / `GLAB_TOKEN` | GitLab API for private `-g/--git` fetch via `glab` |
 
 ---
 
@@ -298,7 +303,7 @@ Pin upstream policy ref for reproducible updates: `YANG_PQC_POLICY_REF=<commit-s
 | Gate fails on every PR | Wrong path to verify JSON, missing `-o`, or baseline built with different policy pack than scan |
 | Gate fails after dependency bump | New crypto dependency — review scan, update baseline or fix dependency |
 | `baseline` writes 0 findings | Report still has `open` status only — review in Studio or edit CBOM JSON |
-| `-g` private repo 404 | Install/auth `gh`, or use checkout + `verify -p .` instead |
+| `-g` private repo 404 | Install/auth `gh` (GitHub) or `glab` (GitLab), or use checkout + `verify -p .` instead |
 | Flaky TLS jobs | Use `verify -p .` for source gates; use `-u` only in dedicated network jobs |
 
 Verify JSON path: `-o` flag, or default under `yang-pqc-workspace/verify/` when `-o` is omitted.

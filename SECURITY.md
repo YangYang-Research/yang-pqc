@@ -33,12 +33,12 @@ We aim to acknowledge valid reports promptly and coordinate a fix before public 
 
 Run Yang PQC only on code, hosts, and TLS endpoints you **own** or are **explicitly authorized** to assess (employer, customer engagement, bug bounty scope, or your own lab).
 
-Fetching GitHub archives (`-g/--git`) and TLS probes (`-u/--url`) contact third-party networks. You are responsible for scope, rate limits, and applicable law.
+Fetching GitHub/GitLab archives (`-g/--git`) and TLS probes (`-u/--url`) contact third-party networks. You are responsible for scope, rate limits, and applicable law.
 
 ## Operator hygiene
 
 - Do not commit secrets, production baseline JSON if it embeds sensitive paths, or `yang-pqc-workspace/` artifacts into public repos unless intended.
-- Use `gh` with least privilege for private `-g/--git` access.
+- Use `gh` (GitHub) or `glab` (GitLab) with least privilege for private `-g/--git` access.
 - Treat scan output like security-sensitive data; restrict who can read SARIF/CBOM exports.
 
 ## Related
