@@ -53,7 +53,7 @@ function cloneUrlFor(raw: string, remoteUrl: string): string {
 
 function normalizeGitRemote(
   s: string,
-): Omit<ParsedGitSource, "ref" | "display"> {
+): Omit<ParsedGitSource, "ref" | "display" | "cloneUrl"> {
   if (!s) throw new Error("Empty git source");
   if (/^[\w.-]+\/[\w.-]+(?:\.git)?$/i.test(s)) {
     const slug = s.replace(/\.git$/i, "");
@@ -67,7 +67,7 @@ function normalizeGitRemote(
   throw new Error(GIT_SOURCE_UNSUPPORTED);
 }
 
-function githubSource(owner: string, repo: string): Omit<ParsedGitSource, "ref" | "display"> {
+function githubSource(owner: string, repo: string): Omit<ParsedGitSource, "ref" | "display" | "cloneUrl"> {
   return {
     remoteUrl: `https://github.com/${owner}/${repo}.git`,
     owner,
@@ -82,7 +82,7 @@ function gitlabSource(slug: {
   host: string;
   path: string;
   protocol: "https" | "http";
-}): Omit<ParsedGitSource, "ref" | "display"> {
+}): Omit<ParsedGitSource, "ref" | "display" | "cloneUrl"> {
   const parts = slug.path.split("/");
   const repo = parts[parts.length - 1]!;
   const owner = parts.slice(0, -1).join("/");
