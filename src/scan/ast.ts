@@ -15,6 +15,7 @@ import {
 import { buildPatternIndex, rulesMatchingLine, textMatchesPrefilter } from "./pattern-index.js";
 import { internString } from "./intern.js";
 import { isAllowlistedMatch } from "./allowlist-context.js";
+import { hasClassicalPkCryptoUsage, isClassicalPkInventoryRule } from "./crypto-usage-gate.js";
 import type { ScanInventory } from "./inventory.js";
 import type { ScanFileStore } from "./file-store.js";
 import type { ScanPathProgress } from "./progress.js";
@@ -131,6 +132,7 @@ function findingFromAst(
   const rel = internString(relPath);
   const trimmed = snippet.trim().slice(0, 200);
   if (isAllowlistedMatch(rule, { path: relPath, line: snippet, snippet: trimmed })) return null;
+  if (isClassicalPkInventoryRule(rule.id) && !hasClassicalPkCryptoUsage(snippet)) return null;
   const ruleId = internString(`ast.${rule.id}`);
   const fp = findingFingerprint({
     rule_id: ruleId,

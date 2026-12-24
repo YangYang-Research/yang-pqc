@@ -1,4 +1,5 @@
 import type { PolicyRule } from "../types.js";
+import { isDedicatedSecretRule } from "./secret-material.js";
 
 export interface PatternEntry {
   rule: PolicyRule;
@@ -12,6 +13,7 @@ export function buildPatternIndex(rules: PolicyRule[]): { entries: PatternEntry[
 
   for (const rule of rules) {
     if (rule.post_quantum === "ok" && rule.severity === "info") continue;
+    if (isDedicatedSecretRule(rule.id)) continue;
     for (const pattern of rule.patterns) {
       entries.push({ rule, pattern, re: new RegExp(pattern, "gi") });
       for (const lit of literalNeedlesFromPattern(pattern)) literalSet.add(lit);

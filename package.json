@@ -1,6 +1,6 @@
 {
   "name": "@yangyangxresearch/yang-pqc",
-  "version": "0.1.5-c",
+  "version": "0.1.6",
   "description": "Post-quantum cryptography inventory (CBOM) scanner with CI baseline gates",
   "type": "module",
   "bin": {

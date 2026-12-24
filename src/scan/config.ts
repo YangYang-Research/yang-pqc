@@ -10,6 +10,7 @@ import { hashTextSha384, type ScanContentCache } from "./content-cache.js";
 import { internString } from "./intern.js";
 import type { ScanPathProgress } from "./progress.js";
 import { isAllowlistedMatch } from "./allowlist-context.js";
+import { isDedicatedSecretRule } from "./secret-material.js";
 
 export { isConfigFileName } from "./routes.js";
 
@@ -24,13 +25,15 @@ function scanTextAgainstRules(text: string, rules: PolicyRule[], prefilterLitera
   const hits: ConfigHit[] = [];
   for (const rule of rules) {
     if (rule.post_quantum === "ok") continue;
+    if (isDedicatedSecretRule(rule.id)) continue;
     for (const pattern of rule.patterns) {
       const re = new RegExp(pattern, "gi");
       let m: RegExpExecArray | null;
       while ((m = re.exec(text)) !== null) {
-        const line = text.slice(0, m.index).split("\n").length;
-        const lineStart = text.lastIndexOf("\n", m.index) + 1;
-        const lineEnd = text.indexOf("\n", m.index);
+        const matchIndex = text[m.index] === "\n" ? m.index + 1 : m.index;
+        const line = text.slice(0, matchIndex).split("\n").length;
+        const lineStart = text.lastIndexOf("\n", matchIndex) + 1;
+        const lineEnd = text.indexOf("\n", matchIndex);
         const lineText = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
         hits.push({
           rule_id: rule.id,

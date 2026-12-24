@@ -40,6 +40,8 @@ export function renderSarif(result: ScanResult): object {
         post_quantum_impact: f.post_quantum_impact,
         priority: f.priority,
         source: f.source,
+        policies: f.policies,
+        rule_ids: f.rule_ids,
       },
     };
   });

@@ -1,7 +1,7 @@
 import { isSourceCodeFileName } from "./code-globs.js";
 import { isDepManifestName } from "./deps/ecosystem.js";
 
-export type FileRoute = "code" | "config" | "key" | "dep_manifest";
+export type FileRoute = "code" | "config" | "key" | "dep_manifest" | "doc";
 
 const CONFIG_EXTENSIONS = new Set([
   "yaml",
@@ -121,11 +121,17 @@ export function isKeyMaterialFileName(name: string): boolean {
   return KEY_EXT.test(name) || KEY_BASENAME.test(name);
 }
 
+export function isDocFileName(name: string): boolean {
+  const low = name.toLowerCase();
+  return low.endsWith(".md") || low.endsWith(".mdx");
+}
+
 export function routesForFileName(name: string): FileRoute[] {
   const routes: FileRoute[] = [];
   if (isSourceCodeFileName(name)) routes.push("code");
   if (isConfigFileName(name)) routes.push("config");
   if (isKeyMaterialFileName(name)) routes.push("key");
   if (isDepManifestName(name)) routes.push("dep_manifest");
+  if (isDocFileName(name)) routes.push("doc");
   return routes;
 }

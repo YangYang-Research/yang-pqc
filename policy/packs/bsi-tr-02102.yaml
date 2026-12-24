@@ -7,6 +7,7 @@ rules:
       - "\\bRSA\\b"
       - "RSA_PKCS1_OAEP"
       - "RSA-OAEP"
+    allowlist_tags: [documentation_mention]
     post_quantum: shor_broken
     nist_status: transition
     recommend: [Hybrid ML-KEM-768 + RSA, or ML-KEM-only after risk analysis]
@@ -43,7 +44,7 @@ rules:
     patterns:
       - "createHash\\(\\s*['\"]sha256"
       - "\\bSHA-256\\b"
-    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention]
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, incidental_hash_name]
     post_quantum: classical_weak
     nist_status: transition
     recommend: [SHA-384 for long-term integrity]

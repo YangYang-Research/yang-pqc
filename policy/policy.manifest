@@ -10,20 +10,20 @@
     {
       "path": "packs/bsi-tr-02102.yaml",
       "version": 1,
-      "sha384": "5efb363b47a54ed48a4f8d5ccd71421bd1e0c726907d05d978fad3677e694c865f9100368f236e7735ef8f574818efe3",
-      "bytes": 2618
+      "sha384": "0813cbf4d314e432578358889d2143f8ed816a85fdf524523f88dbb757cb95831857486259dbacae1307c5d964ca223a",
+      "bytes": 2684
     },
     {
       "path": "packs/cnsa-2.0.yaml",
       "version": 1,
-      "sha384": "167b8e52ae8cd84937a611ba4d6a139704fea84589c516f021a908367e140fdbcbff0106f71f1da9cbd663c7e3b70cf1",
-      "bytes": 2626
+      "sha384": "5d22ba3fe763ef2361d7d7fdfe49685bac08895383a67bab7b49eb136d32bae93aa350d3cc46e215ac7efb04906d9b51",
+      "bytes": 2717
     },
     {
       "path": "packs/eu-pqc-joint-2030.yaml",
       "version": 1,
-      "sha384": "bee740138e0070b5abd08f6eee5296bf3a07ce93c724563752c1e2c0cee6b50ae19926a036877bbd1d2d26dc971b56a2",
-      "bytes": 1257
+      "sha384": "c7fa16b88da7349936fae834bf29d624741a491e318e1b0a2cad0184f1a7a6a2db6440da825db6f0ce10a8b48beed7c9",
+      "bytes": 1301
     },
     {
       "path": "packs/mozilla-intermediate-tls.yaml",
@@ -34,20 +34,20 @@
     {
       "path": "packs/nist-ir8547-full.yaml",
       "version": 1,
-      "sha384": "4b432c410bb0e865b338b8aa4731c3f7892b410a49314e0636970dadb434522868f4b55280268f18c8cd48f44c0e30bd",
-      "bytes": 2299
+      "sha384": "bb22c6ef76e80711cc12e73fb03052a83a11e6f1b5e7c08ac75616ea2727db24f7382dd988eda187d2ac990b4784e95c",
+      "bytes": 2365
     },
     {
       "path": "packs/nist-ir8547.yaml",
       "version": 1,
-      "sha384": "95f0f9b26d90a12882e3e2c7fcacb331708dc7fb06c674d6433fef0dd657cd306f8cddaf6968a41ca1c2219b0ce3923d",
-      "bytes": 513
+      "sha384": "7de092842007bb2ec18537f2d9ccc9947edf72cb1067da1f6133fe80dd40a3030d58b329a00e0d4a3281760bb352c2f2",
+      "bytes": 579
     },
     {
       "path": "packs/nist-sp800-131a.yaml",
       "version": 1,
-      "sha384": "804645ba61af3f3b22cb9dce1979fa8ab2b5c27eda60dffe8e5b2412ebb0f96b2711f8e7bb7985a7ed218accba8c0bdd",
-      "bytes": 2619
+      "sha384": "cccd698b80562ddd62796d34a106f9ac48f1649fd66564a0b36baf4160884c0bc408ca92a4cbdea4fad75335b8c5ebd4",
+      "bytes": 2735
     },
     {
       "path": "packs/nsa-2026-urgent.yaml",
@@ -82,8 +82,8 @@
     {
       "path": "packs/yyng-pqc-compliance.yaml",
       "version": 1,
-      "sha384": "d17a24de45b8353b90fef35a3e896b5c7d303011c25c2f40c9cf04e8ceb1670be6001827e89b8ec964b9a2317af0bd50",
-      "bytes": 17580
+      "sha384": "f0fdad299f6f5d8eb388746b722ac5bf5c8e652770dc6e6a4299c8793fda8e9be6abd88d701d1f204651281499a721db",
+      "bytes": 18866
     },
     {
       "path": "replacement-matrix.yaml",

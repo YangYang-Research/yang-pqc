@@ -72,7 +72,7 @@ rules:
       - "\\bSHA-256\\b"
       - "sha-256"
       - "(?:^|[^A-Za-z0-9_-])SHA-?256(?:[^A-Za-z0-9_-]|$)"
-    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, ci_release_integrity]
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, ci_release_integrity, incidental_hash_name, registry_content_digest]
     post_quantum: classical_weak
     nist_status: transition
     recommend: [SHA-384, SHA-512]
@@ -87,6 +87,7 @@ rules:
       - "prime256v1"
       - "secp256r1"
       - "P-256"
+    allowlist_tags: [documentation_mention]
     post_quantum: shor_broken
     nist_status: deprecated
     recommend: [ML-KEM-1024, ML-DSA-87]

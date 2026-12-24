@@ -80,15 +80,20 @@ test("policy --list runs", () => {
   const cfg = resolve(dirname(fileURLToPath(import.meta.url)), "../.tmp-policy-list-config.json");
   process.env.YANG_PQC_CONFIG = cfg;
   try {
+    const env = {
+      ...process.env,
+      YANG_PQC_POLICY_DIR: resolve(dirname(fileURLToPath(import.meta.url)), "../policy"),
+    };
     const set = spawnSync(process.execPath, [cli, "policy", "--set-policy", "yyng-default"], {
       encoding: "utf8",
+      env,
     });
     assert.equal(set.status, 0, set.stderr || set.stdout);
-    const r = spawnSync(process.execPath, [cli, "policy", "--list"], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, [cli, "policy", "--list"], { encoding: "utf8", env });
     assert.equal(r.status, 0, r.stderr || r.stdout);
     assert.match(r.stdout, /\| id\s+\| ver \| rules \| default \|/);
     assert.match(r.stdout, /^\| yyng-default\s+\| 1\s+\| \d+\s+\| x/m);
-    assert.match(r.stdout, /\| yyng-default\s+\| 1\s+\| 92\s+\| x/);
+    assert.match(r.stdout, /\| yyng-default\s+\| 1\s+\| 95\s+\| x/);
     assert.match(r.stdout, /cnsa-2\.0/);
     assert.doesNotMatch(r.stdout, /nist-ir8547\s+\| 2\s+\| x/);
   } finally {

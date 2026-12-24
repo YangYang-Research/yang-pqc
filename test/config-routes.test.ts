@@ -44,3 +44,9 @@ test("config route skips manifests, locks, locale, and tsconfig", () => {
   assert.deepEqual(routesForFileName("tsconfig.json"), []);
   assert.deepEqual(routesForFileName("tsconfig.app.json"), []);
 });
+
+test("markdown routes to doc scan only", () => {
+  assert.deepEqual(routesForFileName("README.md"), ["doc"]);
+  assert.deepEqual(routesForFileName("notes.mdx"), ["doc"]);
+  assert.equal(isConfigFileName("README.md"), false);
+});

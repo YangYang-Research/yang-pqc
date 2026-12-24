@@ -42,8 +42,8 @@ Aligned rule sets for NIST, CNSA, PCI, EU, and Yang compliance — so the same i
 
 | Policy | Rules | Description |
 |--------|------:|-------------|
-| `yyng-default` | 92 | Full merge of every pack below (`yyng-pqc-compliance` first, then A→Z) |
-| `yyng-pqc-compliance` | 36 | Yang product baseline — JWT, TLS, PEM, and PQC markers |
+| `yyng-default` | 95 | Full merge of every pack below (`yyng-pqc-compliance` first, then A→Z) |
+| `yyng-pqc-compliance` | 39 | Yang product baseline — JWT, TLS, PEM, and PQC markers |
 | `nist-ir8547` | 2 | Light NIST IR 8547 transition overlay |
 | `nist-ir8547-full` | 7 | Broader NIST IR 8547 — public key, TLS, and hash posture |
 | `nsa-2026-urgent` | 2 | NSA urgent guidance on classical curves and EdDSA |

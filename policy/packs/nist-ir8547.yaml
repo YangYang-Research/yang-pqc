@@ -4,6 +4,7 @@ rules:
   - id: nist-rsa-any
     category: asymmetric_sig
     patterns: ['\bRSA\b', 'rsaEncryption']
+    allowlist_tags: [documentation_mention]
     post_quantum: shor_broken
     nist_status: deprecated
     recommend: [ML-DSA-65, ML-KEM-768]
@@ -12,7 +13,7 @@ rules:
   - id: nist-sha1-disallowed
     category: hash
     patterns: ['sha-?1\b', 'SHA-1']
-    allowlist_tags: [documentation_mention]
+    allowlist_tags: [documentation_mention, incidental_hash_name]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]

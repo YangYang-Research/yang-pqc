@@ -1,0 +1,14 @@
+# Public GitHub sources already scanned by yang-pqc.
+# Next run: skip any full_name listed here.
+# Latest crossval batch: yang-pqc-workspace/public-scan-crossval-20261224/
+
+HMBSbige/NatTypeTester	stars=4957	tool_findings=21	crossval=2026-12-24
+HuhDept/WinRust	stars=12199	tool_findings=35	crossval=2026-12-24
+steipete/Trimmy	stars=753	tool_findings=10	crossval=2026-12-24
+hhatto/autopep8	stars=4655	tool_findings=0	crossval=2026-12-24
+mattt/iMCP	stars=2107	tool_findings=35	crossval=2026-12-24
+ldlywt/IdeaMemo	stars=1197	tool_findings=4	crossval=2026-12-24
+WNLUO/dsh-mobile-plugin	stars=1099	tool_findings=120	crossval=2026-12-24
+Aryan-Raj3112/episteme	stars=1680	tool_findings=281	crossval=2026-12-24
+layui/layui	stars=30606	tool_findings=0	crossval=2026-12-24
+fatfreecrm/fat_free_crm	stars=3633	tool_findings=45	crossval=2026-12-24

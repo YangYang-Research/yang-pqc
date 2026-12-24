@@ -93,6 +93,7 @@ const SCAN_PHASE_ORDER = [
   "config",
   "ast",
   "key-material",
+  "secret-material",
   "dependencies",
   "tls-endpoint",
 ] as const;
@@ -103,6 +104,7 @@ const SCAN_PHASE_ACTIVE: Record<string, string> = {
   config: "Config file scanning",
   ast: "AST scanning",
   "key-material": "Key material scanning",
+  "secret-material": "Secret material scanning",
   dependencies: "Dependency scanning",
   "tls-endpoint": "TLS endpoint probing",
 };
@@ -113,6 +115,7 @@ const SCAN_PHASE_COMPLETE: Record<string, string> = {
   config: "Config file scan complete",
   ast: "AST scan complete",
   "key-material": "Key material scan complete",
+  "secret-material": "Secret material scan complete",
   dependencies: "Dependency scan complete",
   "tls-endpoint": "TLS endpoint probe complete",
 };
@@ -122,6 +125,7 @@ const SCAN_PHASE_FAILED: Record<string, string> = {
   config: "Config file scan failed",
   ast: "AST scan failed",
   "key-material": "Key material scan failed",
+  "secret-material": "Secret material scan failed",
   dependencies: "Dependency scan failed",
   "tls-endpoint": "TLS endpoint probe failed",
 };

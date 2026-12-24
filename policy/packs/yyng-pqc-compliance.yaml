@@ -127,7 +127,7 @@ rules:
     priority: P2
     severity: medium
     policy_violations: [yyng.hash.sha384]
-    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention]
+    allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, registry_content_digest, ci_release_integrity]
   - id: pbkdf2-sha256
     category: kdf
     patterns:
@@ -278,7 +278,7 @@ rules:
       - "SHA1_Init\\s*\\("
       - "CC_MD5\\s*\\("
       - "CC_SHA1\\s*\\("
-    allowlist_tags: [documentation_mention]
+    allowlist_tags: [documentation_mention, extractor_protocol_hash, registry_content_digest]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]
@@ -420,6 +420,7 @@ rules:
       - "rsa\\.GenerateKey\\s*\\("
       - "KeyPairGenerator\\.getInstance\\(\\s*[\"']RSA"
       - "EVP_PKEY_RSA"
+      - "MIIBIjANBgkqhkiG9w0BAQEF"
     post_quantum: shor_broken
     nist_status: deprecated
     recommend: [ML-DSA-65, ML-KEM-768]
@@ -461,6 +462,7 @@ rules:
       - "\\bSECP384R1\\b"
       - "\\bSECP521R1\\b"
       - "KeyPairGenerator\\.getInstance\\(\\s*[\"']EC"
+      - "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE"
     post_quantum: shor_broken
     nist_status: deprecated
     recommend: [ML-KEM-768, X25519MLKEM768]
@@ -479,6 +481,7 @@ rules:
       - "generateKeyPair\\s*\\(\\s*['\"]ed25519"
       - "generateKeyPair\\s*\\(\\s*['\"]ed448"
       - 'crv\\s*:\\s*"(X25519|Ed25519|Ed448)"'
+      - "MCowBQYDK2VuAyEA"
     post_quantum: shor_broken
     nist_status: transition
     recommend: [X25519MLKEM768, ML-KEM-768]
@@ -614,3 +617,35 @@ rules:
     recommend: []
     priority: P3
     severity: info
+  - id: jwt-hmac-short-key
+    category: mac
+    patterns:
+      - "hmacShaKeyFor\\s*\\("
+      - "signWith\\s*\\("
+      - "SecretKeySpec\\s*\\("
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [HMAC key at least 64 bytes, HS384 or HS512]
+    priority: P2
+    severity: high
+    policy_violations: [yyng.jwt.hmac_key_short]
+  - id: config-secret-default
+    category: config
+    patterns:
+      - "\\$\\{[A-Za-z_][A-Za-z0-9_]*:[^}]+\\}"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [Require the secret from the environment; do not ship a default]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.secret.default_in_config]
+  - id: secret-client-secret
+    category: secret
+    patterns:
+      - "client_secret['\\\"]?\\s*[:=]\\s*['\\\"]?[A-Za-z0-9_\\-]{20,}"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [Remove the hardcoded client_secret and load it from a secret store]
+    priority: P1
+    severity: critical
+    policy_violations: [yyng.secret.client_secret_hardcoded]

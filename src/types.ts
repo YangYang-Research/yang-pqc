@@ -45,6 +45,10 @@ export interface CbomFinding {
   id: string;
   source: FindingSource;
   rule_id: string;
+  /** Merged scan: distinct policy packs that flagged this location (yyng-default merge). */
+  policies?: string[];
+  /** Merged scan: all rule ids rolled into this finding. */
+  rule_ids?: string[];
   algorithm?: string;
   role?: string;
   location: ScanLocation;

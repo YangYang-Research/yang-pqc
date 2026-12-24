@@ -60,19 +60,25 @@ function packageCell(finding: CbomFinding): string {
   return `${p.name}@${p.version}`;
 }
 
+function policiesCell(finding: CbomFinding): string {
+  if (finding.policies?.length) return finding.policies.join(", ");
+  return "";
+}
+
 function rowCells(
   finding: CbomFinding,
   scanRoot: string,
   includePackage: boolean,
+  includePolicies: boolean,
 ): string[] {
   const cells = [
     finding.priority,
     finding.severity,
     locationCell(finding, scanRoot),
     finding.algorithm ?? "",
-    finding.policy_violations.join("; "),
-    finding.recommended.join("; "),
   ];
+  if (includePolicies) cells.push(policiesCell(finding));
+  cells.push(finding.policy_violations.join("; "), finding.recommended.join("; "));
   if (includePackage) cells.push(packageCell(finding));
   return cells;
 }
@@ -100,14 +106,27 @@ const BASE_HEADERS = [
 ] as const;
 
 const BASE_COL_MAX = [8, 8, 64, 24, 40, 48];
+const POLICIES_HEADER = "Policies";
+const POLICIES_COL_MAX = 40;
 
-function tableHeaders(includePackage: boolean): readonly string[] {
-  return includePackage ? [...BASE_HEADERS, "Package"] : BASE_HEADERS;
+function tableHeaders(includePackage: boolean, includePolicies: boolean): readonly string[] {
+  if (!includePolicies) {
+    return includePackage ? [...BASE_HEADERS, "Package"] : BASE_HEADERS;
+  }
+  const mid = ["Priority", "Severity", "Location", "Algorithm", POLICIES_HEADER, "Violations", "Recommended"] as const;
+  return includePackage ? [...mid, "Package"] : mid;
 }
 
 function columnWidths(headers: readonly string[], rows: string[][]): number[] {
-  const colMax =
-    headers.length > BASE_HEADERS.length ? [...BASE_COL_MAX, 28] : [...BASE_COL_MAX];
+  const withPolicies = headers.includes(POLICIES_HEADER);
+  const withPackage = headers.includes("Package");
+  const colMax = withPolicies
+    ? withPackage
+      ? [8, 8, 64, 24, POLICIES_COL_MAX, 40, 48, 28]
+      : [8, 8, 64, 24, POLICIES_COL_MAX, 40, 48]
+    : withPackage
+      ? [...BASE_COL_MAX, 28]
+      : [...BASE_COL_MAX];
   return headers.map((h, i) => {
     let w = h.length;
     for (const row of rows) {
@@ -253,8 +272,9 @@ export function formatFindingsTable(
     Number.isFinite(maxRows) && maxRows > 0 ? sorted.slice(0, Math.floor(maxRows)) : sorted;
   const omitted = sorted.length - capped.length;
   const withPackage = includePackageCol(opts.includePackageColumn);
-  const headers = tableHeaders(withPackage);
-  const data = capped.map((f) => rowCells(f, opts.scanRoot, withPackage));
+  const withPolicies = capped.some((f) => (f.policies?.length ?? 0) > 0);
+  const headers = tableHeaders(withPackage, withPolicies);
+  const data = capped.map((f) => rowCells(f, opts.scanRoot, withPackage, withPolicies));
   const widths = columnWidths(headers, data);
   const header = indent + padRow([...headers], widths);
   const rule = indent + widths.map((w) => "─".repeat(w)).join("──");

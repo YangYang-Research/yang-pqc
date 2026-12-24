@@ -10,6 +10,7 @@ import { buildPatternIndex, rulesMatchingLine, type PatternEntry } from "./patte
 import { internString } from "./intern.js";
 import type { ScanPathProgress } from "./progress.js";
 import { isAllowlistedMatch } from "./allowlist-context.js";
+import { hasClassicalPkCryptoUsage, isClassicalPkInventoryRule } from "./crypto-usage-gate.js";
 
 const PATTERNS_PER_RG = 96;
 const FILES_PER_RG = 512;
@@ -63,6 +64,7 @@ function buildFinding(
   const trimmed = snippet.trim().slice(0, 200);
   if (isAllowlistedMatch(rule, { path: relPath, line: snippet, snippet: trimmed }))
     return null;
+  if (isClassicalPkInventoryRule(rule.id) && !hasClassicalPkCryptoUsage(trimmed)) return null;
   const ruleId = internString(rule.id);
   const fp = findingFingerprint({
     rule_id: ruleId,

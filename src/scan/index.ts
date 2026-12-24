@@ -1,6 +1,7 @@
 import { resolve, join } from "node:path";
 import { readFileSync } from "node:fs";
-import { loadPolicyPack } from "../policy/load.js";
+import { loadPolicyPack, loadRulePackOwners } from "../policy/load.js";
+import { dedupeFindings, mergeCrossPolicyFindings } from "./merge-findings.js";
 import { packageRoot } from "../paths.js";
 import type { CbomFinding, ScanOptions, ScanReporter, ScanResult, ScanSummary } from "../types.js";
 import { scanWithRipgrep } from "./ripgrep.js";
@@ -8,6 +9,7 @@ import { scanDependencies } from "./deps.js";
 import { scanConfigFiles } from "./config.js";
 import { astSupportedCodeCount, scanAst } from "./ast.js";
 import { scanKeyMaterial } from "./material.js";
+import { scanSecretMaterial } from "./secret-material.js";
 import { ScanContentCache } from "./content-cache.js";
 import { ScanFileStore } from "./file-store.js";
 import { buildScanInventory } from "./inventory.js";
@@ -30,27 +32,6 @@ function toolVersion(): string {
   } catch {
     return "0.0.0";
   }
-}
-
-function canonicalRuleId(ruleId: string): string {
-  return ruleId.startsWith("ast.") ? ruleId.slice(4) : ruleId;
-}
-
-function dedupe(findings: CbomFinding[]): CbomFinding[] {
-  const seen = new Set<string>();
-  const seenLoc = new Set<string>();
-  const out: CbomFinding[] = [];
-  for (const f of findings) {
-    const locKey = `${canonicalRuleId(f.rule_id)}\0${f.location.path}\0${f.location.line ?? 0}`;
-    if (seenLoc.has(locKey)) continue;
-    if (seen.has(f.fingerprint)) continue;
-    seenLoc.add(locKey);
-    seen.add(f.fingerprint);
-    out.push(f);
-  }
-  return out.sort((a, b) =>
-    a.location.path.localeCompare(b.location.path) || (a.location.line ?? 0) - (b.location.line ?? 0),
-  );
 }
 
 function summarize(findings: CbomFinding[]): ScanSummary {
@@ -95,6 +76,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
   let root = resolve(opts.root);
   const maxDepth = resolveScanMaxDepth(opts.maxDepth);
   const { packId, rules } = loadPolicyPack(opts.policyPack);
+  const rulePackOwners = loadRulePackOwners();
   const findings: CbomFinding[] = [];
   const r = opts.reporter;
   const onPath = bindReporterProgress(r);
@@ -157,6 +139,14 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     );
     findings.push(...material);
 
+    const secrets = await withScanPhase(
+      r,
+      "secret-material",
+      async () => scanSecretMaterial(inventory, rules, store, onPath),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...secrets);
+
     const deps = await withScanPhase(
       r,
       "dependencies",
@@ -195,7 +185,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     r,
     "post-process",
     async () =>
-      dedupe(findings).filter(
+      dedupeFindings(mergeCrossPolicyFindings(findings, rulePackOwners)).filter(
         (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
       ),
     (finalFindings) => ({

@@ -120,6 +120,20 @@ export function loadPolicyPack(packId: string): { packId: string; rules: PolicyR
   return { packId: normalized, rules: [...byId.values()] };
 }
 
+/** Owning policy pack per rule id (top-level `packs/<id>.yaml` only, not nested includes). */
+export function loadRulePackOwners(): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const packId of listPolicyPackIds()) {
+    if (packId === YYNG_DEFAULT_PACK) continue;
+    const path = join(policyDir(), "packs", `${packId}.yaml`);
+    const doc = parse(readFileSync(path, "utf8")) as PackFile;
+    for (const rule of doc.rules ?? []) {
+      if (rule.id) owners.set(rule.id, packId);
+    }
+  }
+  return owners;
+}
+
 export interface DepCatalogEntry {
   ecosystem: string;
   name: string;

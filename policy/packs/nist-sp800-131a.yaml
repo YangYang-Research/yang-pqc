@@ -33,7 +33,7 @@ rules:
       - "sha-?1\\b"
       - "SHA-1"
       - "createHash\\(\\s*['\"]sha1"
-    allowlist_tags: [documentation_mention]
+    allowlist_tags: [documentation_mention, incidental_hash_name]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]
@@ -45,6 +45,7 @@ rules:
     patterns:
       - "\\bMD5\\b"
       - "createHash\\(\\s*['\"]md5"
+    allowlist_tags: [documentation_mention, extractor_protocol_hash, registry_content_digest]
     post_quantum: classical_weak
     nist_status: disallowed
     recommend: [SHA-384]

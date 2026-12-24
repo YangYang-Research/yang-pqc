@@ -20,6 +20,7 @@ export interface ScanInventory {
   configPaths: string[];
   keyPaths: string[];
   depManifestPaths: string[];
+  docPaths: string[];
 }
 
 /** Single parallel directory traversal; route each file to downstream scanners. */
@@ -37,6 +38,7 @@ export async function buildScanInventory(
   const configPaths: string[] = [];
   const keyPaths: string[] = [];
   const depManifestPaths: string[] = [];
+  const docPaths: string[] = [];
 
   await walkFilesParallel(
     absRoot,
@@ -52,6 +54,7 @@ export async function buildScanInventory(
       if (routes.includes("config")) configPaths.push(absPath);
       if (routes.includes("key")) keyPaths.push(absPath);
       if (routes.includes("dep_manifest")) depManifestPaths.push(absPath);
+      if (routes.includes("doc")) docPaths.push(absPath);
       return true;
     },
     {
@@ -69,5 +72,6 @@ export async function buildScanInventory(
     configPaths,
     keyPaths,
     depManifestPaths,
+    docPaths,
   };
 }
