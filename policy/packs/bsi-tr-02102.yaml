@@ -72,7 +72,9 @@ rules:
       - "(retention|archiv|backup|storage|records?).{0,32}long[- ]term"
       - "retention.{0,24}years"
       - "(?:^|[^A-Za-z0-9_-])(data|records?|backups?)\\s+archiv(?:e|al|ing)\\b"
-      - "archiv(?:e|al)\\b.{0,24}(retention|storage|policy|period)"
+      # "archival/archiving + policy" — not bare identifier `archive` (e.g. tar unpack args).
+      - "archiv(?:al|ing)\\b.{0,24}(retention|storage|policy|period)"
+      - "\\barchive\\s+retention\\b"
       - "cold[- ]storage"
       - "sign[- ]and[- ]digest"
       - "sn/dl"
