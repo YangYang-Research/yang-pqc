@@ -1,12 +1,11 @@
 name: Publish npm
 
-# Publish only after develop → main merge, then tag / GitHub Release (v*).
+# Publish only after develop → main merge, then tag v*.
+# Do not also trigger on GitHub Release published: that duplicates the tag push.
 on:
   push:
     tags:
       - "v*"
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
