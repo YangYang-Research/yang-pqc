@@ -4,9 +4,9 @@
   "description": "Post-quantum cryptography inventory (CBOM) scanner with CI baseline gates",
   "type": "module",
   "bin": {
-    "yang-pqc": "./bin/yang-pqc.js",
-    "pqc-cbom": "./bin/pqc-cbom.js",
-    "yang-pqc-scan": "./bin/yang-pqc-scan.js"
+    "yang-pqc": "bin/yang-pqc.js",
+    "pqc-cbom": "bin/pqc-cbom.js",
+    "yang-pqc-scan": "bin/yang-pqc-scan.js"
   },
   "files": [
     "bin",
