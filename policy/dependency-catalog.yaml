@@ -373,6 +373,12 @@ packages:
     known_algorithms: [HS256, RS256]
     recommended_upgrade: [HS384 for symmetric; ML-DSA when available]
     priority: P2
+  - ecosystem: npm
+    name: jwt-decode
+    pqc_posture: not_crypto
+    crypto_role: jwt
+    recommended_upgrade: []
+    priority: P3
 name_patterns:
   - pattern: '*jwt*'
     crypto_role: jwt

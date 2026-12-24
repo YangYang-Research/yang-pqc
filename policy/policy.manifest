@@ -4,20 +4,20 @@
     {
       "path": "dependency-catalog.yaml",
       "version": 1,
-      "sha384": "4515846b896bbb415a560d2a68fd7c930f11b59fdbdf8bbbb8ac140eee8b4927b093342147a59df87783162394ba2429",
-      "bytes": 13462
+      "sha384": "7452cdad1f4f5b6e504b0eb5e10c03df42221e8b0f2a5f984a5e1bff8b8d3d461019e415789025e764f44584ebe7a624",
+      "bytes": 13596
     },
     {
       "path": "packs/bsi-tr-02102.yaml",
       "version": 1,
-      "sha384": "50cc8bd15773791cb01a34cd918543584c30a669787382eed3adbb433bc961f459c2391b28a5a84e0d91e10484530e46",
-      "bytes": 2577
+      "sha384": "5efb363b47a54ed48a4f8d5ccd71421bd1e0c726907d05d978fad3677e694c865f9100368f236e7735ef8f574818efe3",
+      "bytes": 2618
     },
     {
       "path": "packs/cnsa-2.0.yaml",
       "version": 1,
-      "sha384": "aeed676c1ddbc6e10a459761212b4853a15d7074efedab135b4732704dbda743c7f4f697ca844823ba088a230b30e442",
-      "bytes": 2584
+      "sha384": "167b8e52ae8cd84937a611ba4d6a139704fea84589c516f021a908367e140fdbcbff0106f71f1da9cbd663c7e3b70cf1",
+      "bytes": 2626
     },
     {
       "path": "packs/eu-pqc-joint-2030.yaml",
@@ -82,8 +82,8 @@
     {
       "path": "packs/yyng-pqc-compliance.yaml",
       "version": 1,
-      "sha384": "67fc78bd60f880ff6cbb548a53f0341c5b96574706bf87888311883860b211a489a6cbeff1f862a6ebb90cdc408a27af",
-      "bytes": 17546
+      "sha384": "d17a24de45b8353b90fef35a3e896b5c7d303011c25c2f40c9cf04e8ceb1670be6001827e89b8ec964b9a2317af0bd50",
+      "bytes": 17580
     },
     {
       "path": "replacement-matrix.yaml",

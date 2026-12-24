@@ -71,7 +71,7 @@ rules:
       - "createHash\\(\\s*['\"]sha256"
       - "\\bSHA-256\\b"
       - "sha-256"
-      - "SHA256"
+      - "(?:^|[^A-Za-z0-9_-])SHA-?256(?:[^A-Za-z0-9_-]|$)"
     allowlist_tags: [rfc7636_pkce, content_hash_only, documentation_mention, ci_release_integrity]
     post_quantum: classical_weak
     nist_status: transition

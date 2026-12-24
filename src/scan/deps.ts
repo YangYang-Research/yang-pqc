@@ -174,7 +174,7 @@ function depToFindings(
   if (!entry && !pattern) return [];
 
   const posture = entry?.pqc_posture ?? pattern?.pqc_posture ?? "unknown";
-  if (posture === "native_pqc") return [];
+  if (posture === "native_pqc" || posture === "not_crypto") return [];
 
   const rule_id = entry ? `dep.catalog.${name}` : `dep.heuristic.${pattern?.pattern}`;
   const manifestBasename = basename(manifest_path);

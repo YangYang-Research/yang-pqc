@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { bundledPolicyDir } from "../src/paths.js";
 import { loadPolicyPack } from "../src/policy/load.js";
 import { buildPatternIndex, rulesMatchingLine } from "../src/scan/pattern-index.js";
+
+process.env.YANG_PQC_POLICY_DIR = bundledPolicyDir();
 
 function snDlHits(line: string) {
   const { rules } = loadPolicyPack("bsi-tr-02102");
@@ -24,4 +27,9 @@ test("bsi-sn-dl-sensitive flags long-term retention context", () => {
 
 test("bsi-sn-dl-sensitive flags cold storage", () => {
   assert.equal(snDlHits("tier: cold-storage bucket for backups").length, 1);
+});
+
+test("bsi-sn-dl-sensitive ignores UI archived row selectors", () => {
+  assert.equal(snDlHits('tr[data-role="btn.gr-archived-row"]').length, 0);
+  assert.equal(snDlHits("data archive retention for records").length, 1);
 });

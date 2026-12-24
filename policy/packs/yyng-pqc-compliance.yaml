@@ -242,7 +242,7 @@ rules:
       - "createHash\\(\\s*['\"]sha512"
       - "subtle\\.digest\\(\\s*['\"]SHA-512"
       - "@noble/hashes/sha512"
-      - "\\bSHA-512\\b"
+      - "(?:^|[^A-Za-z0-9_-])SHA-512(?:[^A-Za-z0-9_-]|$)"
     post_quantum: ok
     nist_status: allowed
     recommend: [SHA-384, SHA-512]
