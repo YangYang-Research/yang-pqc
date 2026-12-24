@@ -6,7 +6,7 @@ export function verifyUsage(): void {
 
 Required (one of):
   -p, --path <path>     Path to scan
-  -g, --git <repo>      GitHub org/repo or GitLab URL on any host (#branch); gh/glab archive, else public zip
+  -g, --git <repo>      GitHub org/repo or GitLab URL on any host (#branch); gh/glab, else git, else zip
   -u, --url <url>       Live TLS probe (repeatable; https host or full URL)
 
 Required:

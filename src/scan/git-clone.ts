@@ -21,6 +21,8 @@ export interface ParsedGitSource {
   /** `github.com`, `gitlab.com`, or a self-hosted GitLab host (`host` or `host:port`). */
   host: string;
   protocol: "https" | "http";
+  /** Original `git@...` remote when given; otherwise `remoteUrl`. Used by `git clone` fallback. */
+  cloneUrl: string;
   /** `owner/repo` on GitHub; full `group/.../project` path on GitLab. */
   projectPath: string;
 }
@@ -38,9 +40,15 @@ export function parseGitScanSource(raw: string): ParsedGitSource {
     urlPart = trimmed.slice(0, hash);
   }
 
-  const parsed = normalizeGitRemote(urlPart.trim());
+  const rawRemote = urlPart.trim();
+  const parsed = normalizeGitRemote(rawRemote);
   const display = ref ? `${parsed.remoteUrl}#${ref}` : parsed.remoteUrl;
-  return { ...parsed, ref, display };
+  return { ...parsed, cloneUrl: cloneUrlFor(rawRemote, parsed.remoteUrl), ref, display };
+}
+
+function cloneUrlFor(raw: string, remoteUrl: string): string {
+  if (/^git@/i.test(raw)) return /\.git$/i.test(raw) ? raw : `${raw}.git`;
+  return remoteUrl;
 }
 
 function normalizeGitRemote(
@@ -114,6 +122,10 @@ export async function isGhAvailable(): Promise<boolean> {
 
 export async function isGlabAvailable(): Promise<boolean> {
   return isCliAvailable("glab");
+}
+
+export async function isGitAvailable(): Promise<boolean> {
+  return isCliAvailable("git");
 }
 
 /** GitHub `owner/repo` from HTTPS or git@ remote. */
@@ -318,7 +330,40 @@ async function materializeGitlabZip(
   return writeAndExtractZip(Buffer.from(await res.arrayBuffer()), dir, "GitLab archive was empty");
 }
 
-/** Fetch GitHub/GitLab tree under `yang-pqc-workspace/git-cache/` via CLI archive or public zip. */
+async function gitExec(args: string[]): Promise<void> {
+  try {
+    await execFileAsync("git", args, {
+      timeout: FETCH_TIMEOUT_MS,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+  } catch (err: unknown) {
+    const e = err as { stderr?: string | Buffer; message?: string };
+    const stderr = e.stderr ? String(e.stderr).trim() : "";
+    throw new Error(stderr || e.message || "git clone failed");
+  }
+}
+
+async function materializeGitClone(cloneUrl: string, ref: string | undefined, dir: string): Promise<string> {
+  const staging = `${dir}.staging`;
+  await rm(staging, { recursive: true, force: true });
+  const cloneArgs = ["clone", "--depth", "1"];
+  if (ref) cloneArgs.push("--branch", ref);
+  cloneArgs.push("--", cloneUrl, staging);
+  try {
+    await gitExec(cloneArgs);
+  } catch (err) {
+    if (!ref) throw err;
+    await rm(staging, { recursive: true, force: true });
+    await gitExec(["clone", "--depth", "1", "--", cloneUrl, staging]);
+    await gitExec(["-C", staging, "fetch", "--depth", "1", "origin", ref]);
+    await gitExec(["-C", staging, "checkout", "--detach", "FETCH_HEAD"]);
+  }
+  await rm(dir, { recursive: true, force: true });
+  await rename(staging, dir);
+  return dir;
+}
+
+/** Fetch GitHub/GitLab tree: gh/glab if present, else git clone, else public zip. */
 export async function materializeGitScanRoot(source: string, cwd = process.cwd()): Promise<string> {
   ensureYangPqcWorkspace(cwd);
   const parsed = parseGitScanSource(source);
@@ -328,15 +373,16 @@ export async function materializeGitScanRoot(source: string, cwd = process.cwd()
     await rm(dir, { recursive: true, force: true });
   }
 
-  if (parsed.host !== "github.com") {
-    if (await isGlabAvailable()) {
-      return materializeGitlabGlab(parsed.host, parsed.projectPath, parsed.ref, dir);
-    }
-    return materializeGitlabZip(parsed.protocol, parsed.host, parsed.projectPath, parsed.ref, dir);
+  const github = parsed.host === "github.com";
+  if (github ? await isGhAvailable() : await isGlabAvailable()) {
+    return github
+      ? materializeGithubGh(parsed.owner, parsed.repo, parsed.ref, dir)
+      : materializeGitlabGlab(parsed.host, parsed.projectPath, parsed.ref, dir);
   }
-
-  if (await isGhAvailable()) {
-    return materializeGithubGh(parsed.owner, parsed.repo, parsed.ref, dir);
+  if (await isGitAvailable()) {
+    return materializeGitClone(parsed.cloneUrl, parsed.ref, dir);
   }
-  return materializeGithubZip(parsed.owner, parsed.repo, parsed.ref, dir);
+  return github
+    ? materializeGithubZip(parsed.owner, parsed.repo, parsed.ref, dir)
+    : materializeGitlabZip(parsed.protocol, parsed.host, parsed.projectPath, parsed.ref, dir);
 }

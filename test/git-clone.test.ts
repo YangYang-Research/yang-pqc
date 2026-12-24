@@ -35,6 +35,7 @@ test("parseGitScanSource accepts gitlab URLs, nested groups, and ref", () => {
 
   const b = parseGitScanSource("git@gitlab.com:o/r.git");
   assert.equal(b.remoteUrl, "https://gitlab.com/o/r.git");
+  assert.equal(b.cloneUrl, "git@gitlab.com:o/r.git");
 
   const c = parseGitScanSource("gitlab.com/o/r");
   assert.equal(c.projectPath, "o/r");
@@ -57,6 +58,7 @@ test("parseGitScanSource accepts self-hosted GitLab on any host", () => {
   const b = parseGitScanSource("git@git.corp.local:g/p.git");
   assert.equal(b.host, "git.corp.local");
   assert.equal(b.projectPath, "g/p");
+  assert.equal(b.cloneUrl, "git@git.corp.local:g/p.git");
 
   const c = parseGitScanSource("http://gitlab.internal:8080/g/p");
   assert.equal(c.host, "gitlab.internal:8080");

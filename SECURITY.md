@@ -38,7 +38,7 @@ Fetching GitHub/GitLab archives (`-g/--git`) and TLS probes (`-u/--url`) contact
 ## Operator hygiene
 
 - Do not commit secrets, production baseline JSON if it embeds sensitive paths, or `yang-pqc-workspace/` artifacts into public repos unless intended.
-- Use `gh` (GitHub) or `glab` (GitLab) with least privilege for private `-g/--git` access.
+- Use `gh`/`glab`, or existing `git` credentials, with least privilege for private `-g/--git` access.
 - Treat scan output like security-sensitive data; restrict who can read SARIF/CBOM exports.
 
 ## Related
