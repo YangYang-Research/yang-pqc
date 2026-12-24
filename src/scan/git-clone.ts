@@ -10,9 +10,7 @@ const execFileAsync = promisify(execFile);
 const FETCH_TIMEOUT_MS = 120_000;
 
 const GIT_SOURCE_UNSUPPORTED =
-  "Unsupported -g/--git source (GitHub: org/repo, github.com URL, git@github.com:org/repo; GitLab: gitlab.com URL or git@gitlab.com:group/project)";
-
-export type GitHost = "github.com" | "gitlab.com";
+  "Unsupported -g/--git source (GitHub: org/repo, github.com URL, git@github.com:org/repo; GitLab: any host URL or git@host:group/project)";
 
 export interface ParsedGitSource {
   remoteUrl: string;
@@ -20,7 +18,9 @@ export interface ParsedGitSource {
   display: string;
   owner: string;
   repo: string;
-  host: GitHost;
+  /** `github.com`, `gitlab.com`, or a self-hosted GitLab host (`host` or `host:port`). */
+  host: string;
+  protocol: "https" | "http";
   /** `owner/repo` on GitHub; full `group/.../project` path on GitLab. */
   projectPath: string;
 }
@@ -55,7 +55,7 @@ function normalizeGitRemote(
   const github = parseGithubSlug(s);
   if (github) return githubSource(github.owner, github.repo);
   const gitlab = parseGitlabSlug(s);
-  if (gitlab) return gitlabSource(gitlab.path);
+  if (gitlab) return gitlabSource(gitlab);
   throw new Error(GIT_SOURCE_UNSUPPORTED);
 }
 
@@ -65,20 +65,26 @@ function githubSource(owner: string, repo: string): Omit<ParsedGitSource, "ref" 
     owner,
     repo,
     host: "github.com",
+    protocol: "https",
     projectPath: `${owner}/${repo}`,
   };
 }
 
-function gitlabSource(path: string): Omit<ParsedGitSource, "ref" | "display"> {
-  const parts = path.split("/");
+function gitlabSource(slug: {
+  host: string;
+  path: string;
+  protocol: "https" | "http";
+}): Omit<ParsedGitSource, "ref" | "display"> {
+  const parts = slug.path.split("/");
   const repo = parts[parts.length - 1]!;
   const owner = parts.slice(0, -1).join("/");
   return {
-    remoteUrl: `https://gitlab.com/${path}.git`,
+    remoteUrl: `${slug.protocol}://${slug.host}/${slug.path}.git`,
     owner,
     repo,
-    host: "gitlab.com",
-    projectPath: path,
+    host: slug.host,
+    protocol: slug.protocol,
+    projectPath: slug.path,
   };
 }
 
@@ -117,21 +123,56 @@ export function parseGithubSlug(remoteUrl: string): { owner: string; repo: strin
   return { owner: m[1]!, repo: m[2]! };
 }
 
-/** GitLab project path (`group/.../project`) from HTTPS, git@, or `gitlab.com/...`. */
-export function parseGitlabSlug(remoteUrl: string): { path: string } | null {
-  const s = remoteUrl.trim();
-  const m =
-    s.match(/^(?:https?:\/\/)?(?:www\.)?gitlab\.com\/(.+)$/i) ??
-    s.match(/^git@gitlab\.com:(.+)$/i);
-  if (!m) return null;
-  let rest = m[1]!.replace(/\/+$/, "");
-  const ui = rest.search(/\/-\//);
-  if (ui >= 0) rest = rest.slice(0, ui);
-  rest = rest.replace(/\.git$/i, "");
-  const parts = rest.split("/").filter(Boolean);
+function gitlabPathFrom(rest: string): string | null {
+  let path = rest.replace(/^\/+/, "").replace(/\/+$/, "");
+  const ui = path.search(/\/-\//);
+  if (ui >= 0) path = path.slice(0, ui);
+  path = path.replace(/\.git$/i, "");
+  const parts = path.split("/").filter(Boolean);
   if (parts.length < 2) return null;
   if (!parts.every((p) => /^[\w.-]+$/.test(p))) return null;
-  return { path: parts.join("/") };
+  return parts.join("/");
+}
+
+function isGithubHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/:\d+$/, "");
+  return h === "github.com" || h === "www.github.com";
+}
+
+/** GitLab project on gitlab.com or any self-hosted host (HTTPS, HTTP, git@, or `host/group/project`). */
+export function parseGitlabSlug(
+  remoteUrl: string,
+): { host: string; path: string; protocol: "https" | "http" } | null {
+  const s = remoteUrl.trim();
+  const ssh = s.match(/^git@([^:/\s]+):(.+)$/i);
+  if (ssh) {
+    const host = ssh[1]!.toLowerCase();
+    if (isGithubHost(host)) return null;
+    const path = gitlabPathFrom(ssh[2]!);
+    return path ? { host, path, protocol: "https" } : null;
+  }
+
+  let urlStr = s;
+  let protocol: "https" | "http" = "https";
+  if (/^https?:\/\//i.test(s)) {
+    protocol = /^http:\/\//i.test(s) ? "http" : "https";
+  } else if (/^[\w.-]+(?::\d+)?\//.test(s)) {
+    urlStr = `https://${s}`;
+  } else {
+    return null;
+  }
+
+  let u: URL;
+  try {
+    u = new URL(urlStr);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+  const host = u.host.toLowerCase().replace(/^www\./, "");
+  if (!host || isGithubHost(host)) return null;
+  const path = gitlabPathFrom(u.pathname);
+  return path ? { host, path, protocol } : null;
 }
 
 async function githubDefaultBranch(owner: string, repo: string): Promise<string> {
@@ -242,24 +283,26 @@ function gitlabArchiveEndpoint(projectPath: string, ref: string | undefined): st
 }
 
 async function materializeGitlabGlab(
+  host: string,
   projectPath: string,
   ref: string | undefined,
   dir: string,
 ): Promise<string> {
-  const zipBody = await cliArchive(
-    "glab",
-    ["api", gitlabArchiveEndpoint(projectPath, ref)],
-    "glab api archive failed",
-  );
+  const args = ["api"];
+  if (host !== "gitlab.com") args.push("--hostname", host);
+  args.push(gitlabArchiveEndpoint(projectPath, ref));
+  const zipBody = await cliArchive("glab", args, "glab api archive failed");
   return writeAndExtractZip(zipBody, dir, "glab api returned empty archive");
 }
 
 async function materializeGitlabZip(
+  protocol: "https" | "http",
+  host: string,
   projectPath: string,
   ref: string | undefined,
   dir: string,
 ): Promise<string> {
-  const url = `https://gitlab.com/api/v4/${gitlabArchiveEndpoint(projectPath, ref)}`;
+  const url = `${protocol}://${host}/api/v4/${gitlabArchiveEndpoint(projectPath, ref)}`;
   const res = await fetch(url, {
     redirect: "follow",
     // Node fetch defaults to Sec-Fetch-Mode: cors; GitLab treats that as hotlinking (406).
@@ -285,11 +328,11 @@ export async function materializeGitScanRoot(source: string, cwd = process.cwd()
     await rm(dir, { recursive: true, force: true });
   }
 
-  if (parsed.host === "gitlab.com") {
+  if (parsed.host !== "github.com") {
     if (await isGlabAvailable()) {
-      return materializeGitlabGlab(parsed.projectPath, parsed.ref, dir);
+      return materializeGitlabGlab(parsed.host, parsed.projectPath, parsed.ref, dir);
     }
-    return materializeGitlabZip(parsed.projectPath, parsed.ref, dir);
+    return materializeGitlabZip(parsed.protocol, parsed.host, parsed.projectPath, parsed.ref, dir);
   }
 
   if (await isGhAvailable()) {

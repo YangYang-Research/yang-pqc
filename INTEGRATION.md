@@ -156,7 +156,7 @@ jobs:
 
 Public GitHub: `yang-pqc verify -g org/repo -b .yang-pqc/cbom-baseline.json`
 
-Public GitLab: `yang-pqc verify -g https://gitlab.com/group/project -b .yang-pqc/cbom-baseline.json` (bare `org/repo` stays GitHub). Nested groups: `https://gitlab.com/group/sub/project`.
+Public GitLab: `yang-pqc verify -g https://gitlab.com/group/project -b .yang-pqc/cbom-baseline.json` (bare `org/repo` stays GitHub). Nested groups: `https://gitlab.com/group/sub/project`. Self-hosted: `https://gitlab.example.com/group/project`.
 
 Private GitHub: install [GitHub CLI](https://cli.github.com/) on the runner and authenticate (`gh auth login` or `GH_TOKEN` with `repo` read). Yang PQC uses `gh api` zipball when `gh` is on `PATH`.
 

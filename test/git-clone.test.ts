@@ -39,7 +39,29 @@ test("parseGitScanSource accepts gitlab URLs, nested groups, and ref", () => {
   const c = parseGitScanSource("gitlab.com/o/r");
   assert.equal(c.projectPath, "o/r");
 
-  assert.deepEqual(parseGitlabSlug("https://gitlab.com/o/r/-/tree/main"), { path: "o/r" });
+  assert.deepEqual(parseGitlabSlug("https://gitlab.com/o/r/-/tree/main"), {
+    host: "gitlab.com",
+    path: "o/r",
+    protocol: "https",
+  });
+});
+
+test("parseGitScanSource accepts self-hosted GitLab on any host", () => {
+  const a = parseGitScanSource("https://gitlab.example.com/group/sub/app.git#main");
+  assert.equal(a.host, "gitlab.example.com");
+  assert.equal(a.protocol, "https");
+  assert.equal(a.remoteUrl, "https://gitlab.example.com/group/sub/app.git");
+  assert.equal(a.projectPath, "group/sub/app");
+  assert.equal(a.ref, "main");
+
+  const b = parseGitScanSource("git@git.corp.local:g/p.git");
+  assert.equal(b.host, "git.corp.local");
+  assert.equal(b.projectPath, "g/p");
+
+  const c = parseGitScanSource("http://gitlab.internal:8080/g/p");
+  assert.equal(c.host, "gitlab.internal:8080");
+  assert.equal(c.protocol, "http");
+  assert.equal(c.remoteUrl, "http://gitlab.internal:8080/g/p.git");
 });
 
 test("plannedGitCheckoutPath is under yang-pqc-workspace/git-cache", () => {
@@ -52,6 +74,6 @@ test("plannedGitCheckoutPath is under yang-pqc-workspace/git-cache", () => {
 test("parseGitScanSource rejects invalid input", () => {
   assert.throws(() => parseGitScanSource(""), /Empty/);
   assert.throws(() => parseGitScanSource("not-a-remote"), /Unsupported/);
-  assert.throws(() => parseGitScanSource("https://bitbucket.org/o/r.git"), /Unsupported/);
   assert.throws(() => parseGitScanSource("https://gitlab.com/only-group"), /Unsupported/);
+  assert.throws(() => parseGitScanSource("https://gitlab.example.com/only-group"), /Unsupported/);
 });

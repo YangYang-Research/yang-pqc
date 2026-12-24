@@ -6,7 +6,7 @@ export function scanUsage(): void {
 
 Required (one of):
   -p, --path <path>     Path to scan
-  -g, --git <repo>      GitHub org/repo or GitLab URL (#branch); gh/glab archive, else public zip
+  -g, --git <repo>      GitHub org/repo or GitLab URL on any host (#branch); gh/glab archive, else public zip
   -u, --url <url>       Live TLS probe (repeatable; https host or full URL)
 
 Options:
