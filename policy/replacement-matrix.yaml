@@ -41,8 +41,8 @@ roles:
   hash:
     recommend: [SHA-384, SHA-512]
   kdf:
-    recommend: [HKDF-SHA-384, PBKDF2-SHA-384]
+    recommend: [HKDF-SHA-384, HKDF-SHA-512, PBKDF2-SHA-384, PBKDF2-SHA-512]
   mac:
-    recommend: [HMAC-SHA-384]
+    recommend: [HMAC-SHA-384, HMAC-SHA-512]
   jwt:
-    recommend: [HS384]
+    recommend: [HS384, HS512]

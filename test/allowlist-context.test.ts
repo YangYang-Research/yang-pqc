@@ -36,3 +36,14 @@ test("content_hash_only allowlists file checksum createHash", () => {
     }),
   );
 });
+
+test("content_hash_only allowlists hashlib file checksum", () => {
+  const r = rule(["content_hash_only"]);
+  assert.ok(
+    isAllowlistedMatch(r, {
+      path: "file.py",
+      line: "return hashlib.sha256(body).hexdigest()  # file checksum",
+      snippet: "hashlib.sha256(body).hexdigest()",
+    }),
+  );
+});

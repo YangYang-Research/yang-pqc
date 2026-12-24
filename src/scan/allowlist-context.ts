@@ -44,7 +44,12 @@ const MATCHERS: Record<string, Matcher> = {
     ),
   content_hash_only: (ctx) => {
     const t = `${ctx.line}\n${ctx.snippet}`;
-    if (!/createHash\s*\(\s*['"]sha-?256|subtle\.digest\s*\(\s*['"]SHA-256/i.test(t)) return false;
+    if (
+      !/createHash\s*\(\s*['"]sha-?256|subtle\.digest\s*\(\s*['"]SHA-256|hashlib\.sha256\s*\(|sha256\.Sum256\s*\(|SHA256\.HashData\s*\(|hash\(\s*['"]sha256['"]/i.test(
+        t,
+      )
+    )
+      return false;
     if (/password|passphrase|secret|api[_-]?key|hmac|pbkdf|sign(ing)?|mac|token/i.test(t)) return false;
     return /update\s*\(|byteLength|\.body|file|content|icon|persist:|sha256:|checksum|integrity|artifact/i.test(
       t,
