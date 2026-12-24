@@ -10,8 +10,8 @@
     {
       "path": "packs/bsi-tr-02102.yaml",
       "version": 1,
-      "sha384": "0813cbf4d314e432578358889d2143f8ed816a85fdf524523f88dbb757cb95831857486259dbacae1307c5d964ca223a",
-      "bytes": 2684
+      "sha384": "954426b5997776f112abfcad6c1ab9c7fca865a5d081757b36a0af67cddae0e3a3e00e4429b818698229676c6432e0ad",
+      "bytes": 2819
     },
     {
       "path": "packs/cnsa-2.0.yaml",
