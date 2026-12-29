@@ -24,6 +24,14 @@ function run(args: string[]): string {
   return r.stdout;
 }
 
+test("web -h lists port and login", () => {
+  const out = run(["web", "-h"]);
+  assert.match(out, /--port/);
+  assert.match(out, /--reset/);
+  assert.match(out, /admin/);
+  assert.match(out, /api\/v1\/cbom\/import/);
+});
+
 test("scan -h lists scan options", () => {
   const out = run(["scan", "-h"]);
   assert.match(out, /Yang-PQC - CBOM \/ PQC Inventory Scan/);

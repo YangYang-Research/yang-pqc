@@ -102,8 +102,7 @@ export function readBaseline(path: string): InventoryBaseline {
   };
 }
 
-export function readScanReport(path: string): ScanResult {
-  const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+export function parseScanReportJson(value: unknown): ScanResult {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("scan report must be a JSON object");
   }
@@ -118,6 +117,10 @@ export function readScanReport(path: string): ScanResult {
     throw new Error("scan report missing findings array");
   }
   return value as ScanResult;
+}
+
+export function readScanReport(path: string): ScanResult {
+  return parseScanReportJson(JSON.parse(readFileSync(path, "utf8")));
 }
 
 /** `accepted_risk` past \`status_expires_at\` no longer matches baseline at \`at\`. */

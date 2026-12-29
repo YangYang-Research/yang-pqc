@@ -27,6 +27,7 @@ export type CachedMaterialHit = {
 };
 import { internString } from "./intern.js";
 import { buildKeyProfile, detectPqAlgorithmInText } from "./key-profile.js";
+import { algorithmLabelForPem, inferKeyProfileFromPem } from "./pem-spki-infer.js";
 import type { KeyProfile } from "../types.js";
 
 export { isKeyMaterialFileName } from "./routes.js";
@@ -194,8 +195,10 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
     if (!block) continue;
 
     let ruleId = "asymmetric-pkcs8-pem";
-    let alg = label;
-    let profile: KeyProfile | undefined;
+    let alg = algorithmLabelForPem(block, label);
+    let profile: KeyProfile | undefined =
+      inferKeyProfileFromPem(block, label) ??
+      buildKeyProfile({ pemLabel: label, textContext: block });
 
     try {
       const isPrivate = /PRIVATE KEY/.test(label);
@@ -211,10 +214,10 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
       ruleId = ruleForAsymmetricKeyType(keyObj.asymmetricKeyType);
       if (profile.grade === "pq_ready") ruleId = profile.kind === "pq_sig" ? "inv-ml-dsa" : "inv-ml-kem";
     } catch {
-      profile = buildKeyProfile({ pemLabel: label, textContext: block });
-      if (/RSA/.test(label)) ruleId = "rsa-classical";
-      else if (/EC/.test(label)) ruleId = "ecdsa-ecdh-kex";
-      else if (/DSA/.test(label)) ruleId = "dh-dsa-classical";
+      alg = profile.label;
+      if (profile.kind === "rsa" || /RSA/.test(label)) ruleId = "rsa-classical";
+      else if (profile.kind === "ecdsa" || /EC/.test(label)) ruleId = "ecdsa-ecdh-kex";
+      else if (profile.kind === "dsa" || /DSA/.test(label)) ruleId = "dh-dsa-classical";
       else if (/OPENSSH/.test(label)) ruleId = "asymmetric-openssh-pub";
     }
 

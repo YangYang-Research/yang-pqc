@@ -184,6 +184,42 @@ Prints package version.
 
 ---
 
+## `web`
+
+Local dashboard to browse and import CBOM scan JSON (SQLite in the workspace).
+
+```bash
+yang-pqc web                 # listen on 127.0.0.1:9000
+yang-pqc web --port 8080
+yang-pqc web --reset         # delete web SQLite file then start (full wipe)
+yang-pqc web --clear-data    # remove projects/scans only; keep users, sessions, API keys
+```
+
+| Item | Default |
+|------|---------|
+| Port | `9000` (`--port`) |
+| Login | `admin` / `1` |
+| Database | `yang-pqc-workspace/web/yang-pqc-web.db` |
+
+**UI:** create **projects**, pick active project in the header, import paste/file into that project, list scans, create **API keys** (scoped to the active project).
+
+**API import** (Bearer API key from the dashboard):
+
+```bash
+curl -sS -X POST "http://127.0.0.1:9000/api/v1/import" \
+  -H "Authorization: Bearer ypqc_…" \
+  -F "projectId=<project-uuid>" \
+  -F "file=@yang-pqc-workspace/cbom/ypqc-cbom-example.json;type=application/json"
+```
+
+Form fields: `projectId` (or `project_id`) and `file` (scan JSON, `schema_version: 1`, same as `yang-pqc scan` output).
+
+Legacy JSON body: `POST /api/v1/cbom/import?project_id=<uuid>` with `Content-Type: application/json`.
+
+Build note: `npm run build` bundles the dashboard into `dist/web-ui/`. UI uses [shadcn/ui](https://ui.shadcn.com/docs/installation) (`web-ui/components.json`); run `npm ci --prefix web-ui` before build.
+
+---
+
 ## Workspace layout
 
 | Path | Contents |
@@ -192,6 +228,7 @@ Prints package version.
 | `yang-pqc-workspace/baseline/` | Auto-saved baselines when `-o` omitted. |
 | `yang-pqc-workspace/verify/` | Auto-saved verify results. |
 | `yang-pqc-workspace/git-cache/` | Checkout cache for `-g` scans. |
+| `yang-pqc-workspace/web/` | `yang-pqc web` SQLite database. |
 
 ---
 
@@ -212,6 +249,7 @@ verify    scan + compare to baseline
 baseline  CBOM → baseline slots
 policy    list | show | set-default | update
 diff      two CBOM JSONs
+web       local CBOM dashboard (SQLite)
 update    npm upgrade CLI
 version   print version
 ```

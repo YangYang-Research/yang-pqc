@@ -59,6 +59,9 @@ import {
 import { buildVerifyResult, renderVerifyJson } from "./report/verify-json.js";
 import { printCliBanner } from "./cli/banner.js";
 import { rootUsage } from "./cli/root-usage.js";
+import { parseWebPort, webUsage } from "./cli/web-cmd.js";
+import { clearWebProjectsAndScans, resetWebDb } from "./web/db.js";
+import { startWebServer } from "./web/server.js";
 import {
   assertOutputExtension,
   parseScanFormat,
@@ -269,6 +272,10 @@ async function main(): Promise<void> {
     }
     if (cmd === "verify") {
       verifyUsage();
+      return;
+    }
+    if (cmd === "web") {
+      webUsage();
       return;
     }
     rootUsage();
@@ -648,6 +655,39 @@ async function main(): Promise<void> {
       return;
     }
     if (scanShouldFail(result.findings, probes.failOn, probes.failOnPosture)) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
+  if (cmd === "web") {
+    if (positional.length > 0) {
+      webUsage();
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      const port = parseWebPort(flags);
+      if (flags.get("reset") === true) {
+        const removed = resetWebDb();
+        if (removed) console.log("Removed web database (fresh workspace).");
+      } else if (flags.get("clear-data") === true) {
+        const cleared = clearWebProjectsAndScans();
+        if (cleared) console.log("Cleared projects and scans from web database.");
+      }
+      const handle = await startWebServer(port);
+      printCliBanner("root");
+      console.log(`yang-pqc web listening on http://127.0.0.1:${handle.port}`);
+      console.log(`SQLite: ${handle.dbPath}`);
+      console.log("Login: admin / 1  (change password in a future release)");
+      console.log("Press Ctrl+C to stop.");
+      await new Promise<void>((resolve) => {
+        process.on("SIGINT", () => resolve());
+        process.on("SIGTERM", () => resolve());
+      });
+      await handle.close();
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
       process.exitCode = 1;
     }
     return;
