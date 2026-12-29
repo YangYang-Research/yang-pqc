@@ -26,6 +26,12 @@
       "bytes": 1301
     },
     {
+      "path": "packs/infra-server-crypto.yaml",
+      "version": 1,
+      "sha384": "600c54c35fcba514aa1a7b24f60e6f3bc01d3234df8dfa067f95ae77ffbb29376c61b78f00d0637a2554601184a2ef31",
+      "bytes": 2960
+    },
+    {
       "path": "packs/mozilla-intermediate-tls.yaml",
       "version": 1,
       "sha384": "367ae5574a8df28b0ab1387f97dbc1fbdde0de31a85ac462aaeec556e50a5e897afd0a85733a80be56631c52f70629e1",
@@ -56,6 +62,12 @@
       "bytes": 502
     },
     {
+      "path": "packs/nsa-pp-26-4956.yaml",
+      "version": 1,
+      "sha384": "50ab4cf6b73e394f5f5c1822b6f42782b210033172f0c1ffbdde37cbf3517867e6fe9b2be811204757fcf139d07ffacc",
+      "bytes": 919
+    },
+    {
       "path": "packs/pci-dss-crypto.yaml",
       "version": 1,
       "sha384": "4653a476e31a62f48e03389148e88cb4872a70f3a32e2c826919f939732be328c8358849d95319819aa16e2abc7dddef",
@@ -66,6 +78,12 @@
       "version": 1,
       "sha384": "aacf5315f15ba36420d229507244e444d40dd51fb0d720f353c1c4a93b04ce0ac64bad4966584072924a2022d5b225d1",
       "bytes": 1292
+    },
+    {
+      "path": "packs/rfc10024-hybrid-tls.yaml",
+      "version": 1,
+      "sha384": "0377b9fa3d0526df74ebc17182f774c1d58f0b91509f1789188e02ff03a435cbb9662e8f5f7ca314f57a96c1bc1f8670",
+      "bytes": 357
     },
     {
       "path": "packs/sp800-208-firmware.yaml",
@@ -80,10 +98,22 @@
       "bytes": 123
     },
     {
+      "path": "packs/yyng-lib-crypto.yaml",
+      "version": 1,
+      "sha384": "15be6ec668f3d49f3c2dcaf91482bcb711e67c76b2017241b0bb9aac8fc032625d1292f65e8f274e732a32c91dfc7981",
+      "bytes": 4501
+    },
+    {
       "path": "packs/yyng-pqc-compliance.yaml",
       "version": 1,
       "sha384": "f0fdad299f6f5d8eb388746b722ac5bf5c8e652770dc6e6a4299c8793fda8e9be6abd88d701d1f204651281499a721db",
       "bytes": 18866
+    },
+    {
+      "path": "playbook.yaml",
+      "version": 1,
+      "sha384": "dc06069b1c1b0d9cf6b6daeffd7c370506d1483eb86a98b928a1199b6d5b94855f94d13418b56c09ed0621cb9b005c0c",
+      "bytes": 78176
     },
     {
       "path": "replacement-matrix.yaml",

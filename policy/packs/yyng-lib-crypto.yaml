@@ -1,0 +1,157 @@
+id: yyng-lib-crypto
+version: 1
+# E14: library-specific crypto API surfaces (OpenSSL, rustls, noble-pqc, liboqs, …).
+rules:
+  - id: lib-openssl-evp-legacy
+    category: crypto_lib
+    patterns:
+      - "EVP_md5\\s*\\("
+      - "EVP_sha1\\s*\\("
+      - "EVP_sha256\\s*\\("
+      - "EVP_DigestInit_ex\\s*\\([^\\n]*EVP_sha256"
+      - "EVP_PKEY_RSA"
+      - "EVP_PKEY_EC"
+      - "PEM_read_RSAPrivateKey"
+      - "PEM_read_RSA_PUBKEY"
+      - "SSL_CTX_use_RSAPrivateKey"
+      - "SSL_CTX_set_cipher_list"
+      - "OPENSSL_INIT_LOAD_SSL_STRINGS"
+    post_quantum: shor_broken
+    nist_status: deprecated
+    recommend: [ML-DSA-65, ML-KEM-768, OpenSSL 3.x with provider-pqc]
+    priority: P1
+    severity: high
+    policy_violations: [yyng.lib.openssl_legacy]
+  - id: lib-openssl-pqc-provider
+    category: crypto_lib
+    patterns:
+      - "OSSL_PROVIDER_load"
+      - "EVP_PKEY_CTX_new_from_name"
+      - "EVP_PKEY_derive_init"
+      - "EVP_PKEY_derive_set_peer"
+      - "OSSL_PARAM"
+      - "OPENSSL_ia32cap_P"
+      - "pqcrystals"
+      - "ML-KEM-768"
+      - "MLKEM768"
+      - "dilithium"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Verify hybrid KEX + cert chain; document provider version]
+    priority: P3
+    severity: medium
+    policy_violations: [yyng.lib.openssl_pqc]
+  - id: lib-rustls-classical
+    category: crypto_lib
+    patterns:
+      - "rustls::"
+      - "rustls::ClientConfig"
+      - "rustls::ServerConfig"
+      - "SUPPORTED_CIPHER_SUITES"
+      - "ring::"
+      - "webpki::"
+      - "rustls_pemfile::"
+      - "tokio_rustls::"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [rustls-post-quantum, hybrid KEX, track RFC 10024]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.lib.rustls_classical]
+  - id: lib-rustls-pq
+    category: crypto_lib
+    patterns:
+      - "rustls_post_quantum"
+      - "rustls_post_quantum::"
+      - "rustls-post-quantum"
+      - "HybridVersion"
+      - "MlKem768"
+      - "X25519MlKem768"
+      - "pqcrypto"
+      - "liboqs_rust"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Enable hybrid in ClientConfig; test middlebox path]
+    priority: P3
+    severity: medium
+    policy_violations: [yyng.lib.rustls_pq]
+  - id: lib-noble-post-quantum
+    category: crypto_lib
+    patterns:
+      - "@noble/post-quantum"
+      - "ml_kem768"
+      - "ml_kem1024"
+      - "ml_dsa65"
+      - "ml_dsa87"
+      - "noble/ciphers"
+      - "noble/curves"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Prefer ML-KEM-768 / ML-DSA-65; avoid classical-only noble hashes for signing]
+    priority: P3
+    severity: medium
+    policy_violations: [yyng.lib.noble_pq]
+  - id: lib-liboqs
+    category: crypto_lib
+    patterns:
+      - "\\bOQS_"
+      - "liboqs"
+      - "oqs_sig"
+      - "oqs_kem"
+      - "liboqs-sys"
+      - "liboqs-python"
+      - "oqsprovider"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Pin algorithm name; migrate to NIST ML-KEM/ML-DSA ids]
+    priority: P3
+    severity: medium
+    policy_violations: [yyng.lib.liboqs]
+  - id: lib-go-crypto-tls
+    category: crypto_lib
+    patterns:
+      - "crypto/tls"
+      - "tls\\.Config\\{"
+      - "CipherSuites:"
+      - "MinVersion:"
+      - "MaxVersion:"
+      - "tls\\.VersionTLS"
+      - "x/crypto/cryptobyte"
+      - "golang.org/x/crypto"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [Go 1.24+ PQ experiment flags; restrict CipherSuites; prefer TLS 1.3]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.lib.go_tls]
+  - id: lib-boringssl-aws-lc
+    category: crypto_lib
+    patterns:
+      - "BoringSSL"
+      - "boringssl"
+      - "aws-lc"
+      - "AWS-LC"
+      - "bssl::"
+      - "BORINGSSL"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [Track AWS-LC / BoringSSL PQ KEM support; avoid custom cipher lists]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.lib.boringssl]
+  - id: lib-python-cryptography
+    category: crypto_lib
+    patterns:
+      - "from cryptography"
+      - "cryptography.hazmat"
+      - "serialization.load_pem_private_key"
+      - "hashes\\.SHA256"
+      - "hazmat\\.primitives\\.asymmetric\\.rsa"
+      - "pyOpenSSL"
+      - "SSL\\.Context"
+    post_quantum: grover_weakened
+    nist_status: transition
+    recommend: [SHA-384+, RSA size audit, track ML-KEM in cryptography roadmap]
+    priority: P2
+    severity: medium
+    policy_violations: [yyng.lib.python_crypto]

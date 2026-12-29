@@ -16,6 +16,7 @@ import { currentVersion, runUpdate } from "./cli/update.js";
 import {
   BASELINE_VERIFY_PHASE,
   buildDiscoverySteps,
+  buildScanSteps,
   createScanReporter,
   printScanBanner,
   printScanSummary,
@@ -37,6 +38,14 @@ import { baselineUsage } from "./cli/baseline-cmd.js";
 import { verifyUsage } from "./cli/verify-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
 import { collectScanUrls } from "./cli/url-flags.js";
+import { isWebHttpsUrl, resolveSshUrls, tlsUrlsOnly } from "./scan/remote-urls.js";
+import {
+  collectRepeatableFlag,
+  parseExcludeScopes,
+  parseFailOnGates,
+  flagBool,
+} from "./cli/scan-flags.js";
+import { scanShouldFail } from "./scan/scan-exit.js";
 import {
   bannerWorkspaceFolder,
   ensureYangPqcWorkspace,
@@ -82,7 +91,14 @@ function parseArgs(argv: string[]): {
       const key = body;
       const next = argv[i + 1];
       if (next && !next.startsWith("-")) {
-        if (key === "exclude" || key === "url") appendCliFlag(flags, key, next);
+        if (
+          key === "exclude" ||
+          key === "url" ||
+          key === "exclude-scope" ||
+          key === "fail-on"
+        ) {
+          appendCliFlag(flags, key, next);
+        }
         else flags.set(key, next);
         i++;
       } else {
@@ -146,6 +162,80 @@ function resolveScanMaxDepthFlag(flags: Map<string, CliFlagValue>): number | und
   } catch {
     return undefined;
   }
+}
+
+function hasStandaloneProbes(
+  urlInputs: string[],
+  probes: {
+    sshUrls?: string[];
+    tlsLogPath?: string;
+    auditLocalKeys?: boolean;
+  },
+): boolean {
+  return (
+    urlInputs.length > 0 ||
+    Boolean(probes.sshUrls?.length) ||
+    Boolean(probes.tlsLogPath) ||
+    Boolean(probes.auditLocalKeys)
+  );
+}
+
+function probeTargetBannerLabel(
+  urlInputs: string[],
+  probes: {
+    tlsLogPath?: string;
+    auditLocalKeys?: boolean;
+  },
+): string {
+  if (urlInputs.length) return urlInputs.join(", ");
+  if (probes.tlsLogPath) return probes.tlsLogPath;
+  if (probes.auditLocalKeys) return "~/.ssh (local audit)";
+  return "remote probes";
+}
+
+function reportTargetForProbeOnly(
+  urlInputs: string[],
+  probes: { auditLocalKeys?: boolean; tlsLogPath?: string },
+): string {
+  if (urlInputs.length) return reportTargetFromScanInput({ tlsUrls: urlInputs });
+  if (probes.tlsLogPath) {
+    return reportTargetFromScanInput({ scanRootBasename: basename(probes.tlsLogPath) });
+  }
+  if (probes.auditLocalKeys) {
+    return reportTargetFromScanInput({ scanRootBasename: "local-ssh" });
+  }
+  return reportTargetFromScanInput({ tlsUrls: urlInputs });
+}
+
+function scanStepsForRun(
+  filesystemScan: boolean,
+  probes: ReturnType<typeof probeScanOptions>,
+  urlInputs: string[],
+) {
+  return buildScanSteps({
+    filesystem: filesystemScan,
+    auditLocalKeys: Boolean(probes.auditLocalKeys),
+    tls: Boolean(probes.tlsUrls?.length),
+    tlsLog: Boolean(probes.tlsLogPath),
+    jwks: urlInputs.some((u) => isWebHttpsUrl(u)),
+  });
+}
+
+function probeScanOptions(flags: Map<string, CliFlagValue>) {
+  const urlInputs = collectScanUrls(flags);
+  const tlsUrls = tlsUrlsOnly(urlInputs);
+  const sshUrls = resolveSshUrls(urlInputs);
+  const tlsLog = flagStr(flags, "tls-log");
+  const gates = parseFailOnGates(flags);
+  return {
+    tlsUrls: tlsUrls.length ? tlsUrls : undefined,
+    sshUrls: sshUrls.length ? sshUrls : undefined,
+    tlsLogPath: tlsLog,
+    excludeScopes: parseExcludeScopes(flags),
+    failOn: gates.labels,
+    failOnPosture: gates.postures,
+    auditLocalKeys: flagBool(flags, "audit-local-keys"),
+  };
 }
 
 async function main(): Promise<void> {
@@ -324,7 +414,9 @@ async function main(): Promise<void> {
       if (scanPath || gitSource || tlsUrls.length > 0) process.exitCode = 1;
       return;
     }
-    if (!scanPath && tlsUrls.length === 0 && !gitSource) {
+    const verifyProbes = probeScanOptions(flags);
+    const verifyHasProbes = hasStandaloneProbes(tlsUrls, verifyProbes);
+    if (!scanPath && !verifyHasProbes && !gitSource) {
       verifyUsage();
       return;
     }
@@ -342,12 +434,12 @@ async function main(): Promise<void> {
     const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
     if (gitSource) ensureYangPqcWorkspace();
 
-    const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
+    const probeOnly = verifyHasProbes && !filesystemScan;
     printScanBanner({
       version: currentVersion(),
       workingFolder: bannerWorkspaceFolder(),
-      ...(urlOnlyTls
-        ? { url: tlsUrls.join(", ") }
+      ...(probeOnly
+        ? { url: probeTargetBannerLabel(tlsUrls, verifyProbes) }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
       baseline: formatBannerWorkspaceRelativePath(baselineResolved),
       policy: baseline.policy,
@@ -359,8 +451,10 @@ async function main(): Promise<void> {
       discoverySteps: buildDiscoverySteps({
         git: Boolean(gitSource),
         walk: filesystemScan,
-        tls: tlsUrls.length > 0,
+        tls: Boolean(verifyProbes.tlsUrls?.length),
+        ssh: Boolean(verifyProbes.sshUrls?.length),
       }),
+      scanSteps: scanStepsForRun(filesystemScan, verifyProbes, tlsUrls),
     });
 
     let result;
@@ -370,10 +464,10 @@ async function main(): Promise<void> {
         policyPack: baseline.policy,
         maxDepth,
         excludeGlobs,
-        tlsUrls: tlsUrls.length ? tlsUrls : undefined,
         filesystemScan,
         gitSource,
         reporter,
+        ...probeScanOptions(flags),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -408,7 +502,7 @@ async function main(): Promise<void> {
           })
         : filesystemScan
           ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
-          : reportTargetFromScanInput({ tlsUrls });
+          : reportTargetForProbeOnly(tlsUrls, verifyProbes);
       const verifyOutExplicit = flagStr(flags, "output") ?? flagStr(flags, "o");
       const savedVerifyPath = verifyOutExplicit
         ? resolve(verifyOutExplicit)
@@ -448,7 +542,9 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    if (!scanPath && tlsUrls.length === 0 && !gitSource) {
+    const probes = probeScanOptions(flags);
+    const hasProbes = hasStandaloneProbes(tlsUrls, probes);
+    if (!scanPath && !hasProbes && !gitSource) {
       scanUsage();
       return;
     }
@@ -479,12 +575,12 @@ async function main(): Promise<void> {
     const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
     if (gitSource) ensureYangPqcWorkspace();
 
-    const urlOnlyTls = tlsUrls.length > 0 && !filesystemScan;
+    const probeOnly = hasProbes && !filesystemScan;
     printScanBanner({
       version: currentVersion(),
       workingFolder: bannerWorkspaceFolder(),
-      ...(urlOnlyTls
-        ? { url: tlsUrls.join(", ") }
+      ...(probeOnly
+        ? { url: probeTargetBannerLabel(tlsUrls, probes) }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
       policy,
       repo,
@@ -495,8 +591,10 @@ async function main(): Promise<void> {
       discoverySteps: buildDiscoverySteps({
         git: Boolean(gitSource),
         walk: filesystemScan,
-        tls: tlsUrls.length > 0,
+        tls: Boolean(probes.tlsUrls?.length),
+        ssh: Boolean(probes.sshUrls?.length),
       }),
+      scanSteps: scanStepsForRun(filesystemScan, probes, tlsUrls),
     });
 
     let result;
@@ -506,10 +604,10 @@ async function main(): Promise<void> {
         policyPack: policy,
         maxDepth,
         excludeGlobs,
-        tlsUrls: tlsUrls.length ? tlsUrls : undefined,
         filesystemScan,
         gitSource,
         reporter,
+        ...probes,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -535,19 +633,22 @@ async function main(): Promise<void> {
             })
           : filesystemScan
             ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
-            : reportTargetFromScanInput({ tlsUrls });
+            : reportTargetForProbeOnly(tlsUrls, probes);
         const savedReportPath = ypqcAutoReportPath(reportTarget);
         writeFileSync(savedReportPath, renderScanOutput(result, "json"));
         printScanResultHeading(reporter);
         printScanSummary(result, {
           savedReportPath,
-          includePackageColumn: urlOnlyTls ? false : undefined,
+          includePackageColumn: probeOnly ? false : undefined,
         });
       }
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));
       process.exitCode = 1;
       return;
+    }
+    if (scanShouldFail(result.findings, probes.failOn, probes.failOnPosture)) {
+      process.exitCode = 1;
     }
     return;
   }

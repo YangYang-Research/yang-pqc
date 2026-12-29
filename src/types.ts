@@ -7,6 +7,51 @@ export type FindingSource = "code" | "dependency" | "config" | "cert";
 export type Priority = "P1" | "P2" | "P3";
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
+/** Workflow label for gates and dashboards (distinct from severity). */
+export type PqcLabel = "vulnerable" | "review" | "pqc_ready" | "unresolved" | "inconclusive";
+
+/** Where the finding was observed in the repo graph. */
+export type SourceScope = "source" | "test" | "vendored" | "dependency";
+
+export interface PlaybookStackHints {
+  nginx?: string;
+  apache?: string;
+  envoy?: string;
+  caddy?: string;
+  go?: string;
+  java?: string;
+  alb?: string;
+}
+
+export interface PlaybookRef {
+  summary: string;
+  steps?: string[];
+  stacks?: PlaybookStackHints;
+  /** Short prompt for automation / coding agents. */
+  agent_prompt?: string;
+}
+
+/** NSA PP-26 tier posture on findings (C10). */
+export type CompliancePosture = "exposed" | "interim" | "cnsa_2_ready" | "pq_native" | "unknown";
+
+export interface KeyProfile {
+  kind: string;
+  bits?: number;
+  curve?: string;
+  label: string;
+  grade: "adequate" | "weak" | "critical" | "pq_ready";
+  pq_algorithm?: string;
+}
+
+export interface KeyAssetSummary {
+  fingerprint: string;
+  path: string;
+  line: number | null;
+  label: string;
+  grade: KeyProfile["grade"];
+  compliance_posture: CompliancePosture;
+}
+
 /** Finding workflow state in CBOM JSON / Studio (scan export defaults to `open`). */
 export type FindingWorkflowStatus =
   | "open"
@@ -71,6 +116,12 @@ export interface CbomFinding {
   status: FindingWorkflowStatus;
   /** ISO-8601 end of accepted-risk disposition; Studio sets for `accepted_risk` only. */
   status_expires_at?: string | null;
+  pqc_label?: PqcLabel;
+  source_scope?: SourceScope;
+  compliance_tier?: string;
+  compliance_posture?: CompliancePosture;
+  key_profile?: KeyProfile;
+  playbook?: PlaybookRef;
 }
 
 export interface ScanSummary {
@@ -78,6 +129,18 @@ export interface ScanSummary {
   by_priority: Record<Priority, number>;
   by_source: Record<FindingSource, number>;
   shor_broken: number;
+  /** 0–100; higher is better (production-scope findings only). */
+  quantum_readiness_score?: number;
+  by_pqc_label?: Partial<Record<PqcLabel, number>>;
+  by_source_scope?: Partial<Record<SourceScope, number>>;
+  by_compliance_posture?: Partial<Record<CompliancePosture, number>>;
+  /** Deduped key material slots from cert/key findings (C9). */
+  key_assets?: KeyAssetSummary[];
+  /** Dynamic / AST-unclassified crypto (E15), separate from TLS inconclusive. */
+  unresolved_dynamic?: {
+    total: number;
+    by_ast: Partial<Record<"jvm" | "javascript" | "go" | "python" | "csharp" | "other", number>>;
+  };
 }
 
 export interface ScanResult {
@@ -163,6 +226,18 @@ export interface ScanOptions {
   excludeGlobs?: string[];
   /** Live HTTPS/TLS endpoints to probe (policy tls rules). */
   tlsUrls?: string[];
+  /** TLS session log (e.g. openssl s_client keying material export). */
+  tlsLogPath?: string;
+  /** SSH KEX targets from `-u ssh://…`. */
+  sshUrls?: string[];
+  /** Omit findings in these scopes (after classification). */
+  excludeScopes?: SourceScope[];
+  /** Exit non-zero when any production-scope finding has these labels. */
+  failOn?: PqcLabel[];
+  /** Exit non-zero when `compliance_posture` matches (C10). */
+  failOnPosture?: CompliancePosture[];
+  /** Scan `~/.ssh` public keys and authorized_keys (local machine). */
+  auditLocalKeys?: boolean;
   /** When false, skip repo discovery and file scanners (URL-only mode). */
   filesystemScan?: boolean;
   /** GitHub/GitLab `-g/--git` source; fetched in Discovery before walk. */

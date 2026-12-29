@@ -31,7 +31,8 @@ function hostnameFromTlsUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return "url";
   try {
-    const u = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    const href = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const u = new URL(href);
     return u.hostname || trimmed;
   } catch {
     return trimmed;

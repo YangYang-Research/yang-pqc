@@ -23,8 +23,11 @@ export type CachedMaterialHit = {
   priority?: CbomFinding["priority"];
   severity?: CbomFinding["severity"];
   notes?: string;
+  key_profile?: KeyProfile;
 };
 import { internString } from "./intern.js";
+import { buildKeyProfile, detectPqAlgorithmInText } from "./key-profile.js";
+import type { KeyProfile } from "../types.js";
 
 export { isKeyMaterialFileName } from "./routes.js";
 
@@ -37,6 +40,7 @@ function hitToFinding(
   rules: PolicyRule[],
   root: string,
   absFile: string,
+  keyProfile?: KeyProfile,
 ): CbomFinding {
   const rel = internString(relative(root, absFile).replaceAll("\\", "/"));
   const ruleId = internString(h.rule_id);
@@ -62,6 +66,7 @@ function hitToFinding(
     severity: h.severity ?? rule?.severity ?? "high",
     notes: h.notes,
     fingerprint: fp,
+    ...(keyProfile ? { key_profile: keyProfile } : {}),
   });
 }
 
@@ -86,6 +91,7 @@ function pushHit(
     priority: partial.priority ?? rule?.priority ?? "P1",
     severity: partial.severity ?? rule?.severity ?? "high",
     notes: partial.notes,
+    key_profile: partial.key_profile,
   });
 }
 
@@ -116,17 +122,57 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
       try {
         const cert = new X509Certificate(block);
         const key = cert.publicKey.asymmetricKeyType;
+        const namedCurve = cert.publicKey.asymmetricKeyDetails?.namedCurve;
+        const pqInCert = detectPqAlgorithmInText(block);
+        if (pqInCert) {
+          const idx = text.indexOf(block);
+          const profile = buildKeyProfile({ textContext: block });
+          pushHit(
+            hits,
+            {
+              line: idx >= 0 ? lineNo(text, idx) : null,
+              match: profile.label,
+              snippet: cert.subject,
+              role: "cert",
+              algorithm: profile.label,
+              post_quantum_impact: "ok",
+              nist_status: "allowed",
+              priority: "P3",
+              severity: "low",
+              notes: "PQ certificate or SPKI",
+            },
+            rules,
+            "inv-ml-kem",
+          );
+          const last = hits[hits.length - 1]!;
+          last.rule_id = profile.kind === "pq_sig" ? "inv-ml-dsa" : "inv-ml-kem";
+          last.key_profile = profile;
+          continue;
+        }
         if (key === "rsa" || key === "ec") {
           const bits = cert.publicKey.asymmetricKeyDetails?.modulusLength;
-          const alg = `${key ?? "unknown"}${bits ? `-${bits}` : ""}`;
+          const profile = buildKeyProfile({ keyType: key, bits, namedCurve, textContext: block });
+          const alg = profile.label;
           const idx = text.indexOf(block);
-          pushHit(hits, {
-            line: idx >= 0 ? lineNo(text, idx) : null,
-            match: alg,
-            snippet: cert.subject,
-            role: "cert",
-            algorithm: alg,
-          }, rules, "tls-x509-classical-key");
+          const ruleId =
+            key === "rsa" && bits !== undefined && bits <= 2048
+              ? "pp26-rsa-2048"
+              : namedCurve && /256|prime256/.test(namedCurve)
+                ? "pp26-ecdsa-p256"
+                : "tls-x509-classical-key";
+          pushHit(
+            hits,
+            {
+              line: idx >= 0 ? lineNo(text, idx) : null,
+              match: alg,
+              snippet: cert.subject,
+              role: "cert",
+              algorithm: alg,
+              key_profile: profile,
+            },
+            rules,
+            ruleId,
+          );
         }
       } catch {
         // skip malformed
@@ -149,14 +195,23 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
 
     let ruleId = "asymmetric-pkcs8-pem";
     let alg = label;
+    let profile: KeyProfile | undefined;
 
     try {
       const isPrivate = /PRIVATE KEY/.test(label);
-      const key = isPrivate ? createPrivateKey(block) : createPublicKey(block);
-      const t = key.asymmetricKeyType;
-      alg = `${t ?? "unknown"}${key.asymmetricKeyDetails?.modulusLength ? `-${key.asymmetricKeyDetails.modulusLength}` : ""}`;
-      ruleId = ruleForAsymmetricKeyType(t);
+      const keyObj = isPrivate ? createPrivateKey(block) : createPublicKey(block);
+      profile = buildKeyProfile({
+        keyType: keyObj.asymmetricKeyType,
+        bits: keyObj.asymmetricKeyDetails?.modulusLength,
+        namedCurve: keyObj.asymmetricKeyDetails?.namedCurve,
+        pemLabel: label,
+        textContext: block,
+      });
+      alg = profile.label;
+      ruleId = ruleForAsymmetricKeyType(keyObj.asymmetricKeyType);
+      if (profile.grade === "pq_ready") ruleId = profile.kind === "pq_sig" ? "inv-ml-dsa" : "inv-ml-kem";
     } catch {
+      profile = buildKeyProfile({ pemLabel: label, textContext: block });
       if (/RSA/.test(label)) ruleId = "rsa-classical";
       else if (/EC/.test(label)) ruleId = "ecdsa-ecdh-kex";
       else if (/DSA/.test(label)) ruleId = "dh-dsa-classical";
@@ -164,7 +219,7 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
     }
 
     const role = /PUBLIC/.test(label) ? "public_key" : /PRIVATE/.test(label) ? "private_key" : "key_pem";
-    pushHit(hits, { line, match: alg, snippet: label, role, algorithm: alg }, rules, ruleId);
+    pushHit(hits, { line, match: alg, snippet: label, role, algorithm: alg, key_profile: profile }, rules, ruleId);
   }
 }
 
@@ -181,14 +236,59 @@ function inspectSshPub(text: string, rules: PolicyRule[], hits: CachedMaterialHi
     else if (pref === "ssh-dss") ruleId = "dh-dsa-classical";
     else if (pref === "ssh-ed25519") ruleId = "x25519-x448-classical-kex";
     else if (pref.startsWith("ecdsa-sha2")) ruleId = "ecdsa-ecdh-kex";
-    pushHit(hits, {
-      line: i + 1,
-      match: pref,
-      snippet: line.slice(0, 120),
-      role: "public_key",
-      algorithm: pref,
-    }, rules, ruleId);
+    const profile = buildKeyProfile({ sshPrefix: pref, textContext: line });
+    pushHit(
+      hits,
+      {
+        line: i + 1,
+        match: profile.label,
+        snippet: line.slice(0, 120),
+        role: "public_key",
+        algorithm: profile.label,
+        key_profile: profile,
+      },
+      rules,
+      ruleId,
+    );
   }
+}
+
+/** Scan a single ssh public key / authorized_keys text (e.g. `~/.ssh/id_ed25519.pub`). */
+export function findingsFromSshKeyText(
+  relPath: string,
+  text: string,
+  rules: PolicyRule[],
+): CbomFinding[] {
+  const hits: CachedMaterialHit[] = [];
+  inspectSshPub(text, rules, hits);
+  const path = internString(relPath);
+  return hits.map((h) => {
+    const ruleId = internString(h.rule_id);
+    const fp = findingFingerprint({
+      rule_id: ruleId,
+      source: "cert",
+      location: { path, line: h.line },
+      match: h.match,
+    });
+    const rule = ruleMeta(rules, h.rule_id);
+    return openFinding({
+      id: findingId(fp),
+      source: "cert",
+      rule_id: ruleId,
+      algorithm: internString(h.algorithm),
+      role: internString(h.role),
+      location: { path, line: h.line, snippet: h.snippet },
+      post_quantum_impact: h.post_quantum_impact ?? rule?.post_quantum ?? "shor_broken",
+      nist_status: h.nist_status ?? rule?.nist_status ?? "transition",
+      policy_violations: h.policy_violations ?? rule?.policy_violations ?? [],
+      recommended: h.recommended.length ? h.recommended : (rule?.recommend ?? []),
+      priority: h.priority ?? rule?.priority ?? "P1",
+      severity: h.severity ?? rule?.severity ?? "high",
+      notes: h.notes,
+      fingerprint: fp,
+      ...(h.key_profile ? { key_profile: h.key_profile } : {}),
+    });
+  });
 }
 
 function inspectBuffer(buf: Buffer, absFile: string, rules: PolicyRule[]): CachedMaterialHit[] {
@@ -216,7 +316,7 @@ export function scanKeyAtFile(
     hits = inspectBuffer(buf, absFile, rules);
     cache?.set(hash, hits);
   }
-  return hits.map((h) => hitToFinding(h, rules, absRoot, absFile));
+  return hits.map((h) => hitToFinding(h, rules, absRoot, absFile, h.key_profile));
 }
 
 export async function scanKeyMaterial(

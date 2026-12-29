@@ -189,7 +189,7 @@ export function parseGitlabSlug(
 
 async function githubDefaultBranch(owner: string, repo: string): Promise<string> {
   const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "yang-pqc-scan" },
+    headers: { Accept: "application/vnd.github+json", "User-Agent": "yang-pqc" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {
@@ -350,7 +350,7 @@ async function materializeGitlabZip(
     redirect: "follow",
     // Node fetch defaults to Sec-Fetch-Mode: cors; GitLab treats that as hotlinking (406).
     mode: "same-origin",
-    headers: { "User-Agent": "yang-pqc-scan" },
+    headers: { "User-Agent": "yang-pqc" },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!res.ok) {

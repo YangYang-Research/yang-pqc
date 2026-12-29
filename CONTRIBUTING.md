@@ -21,6 +21,7 @@ npm test
 |---------|---------|
 | `npm run build` | Compile TypeScript to `dist/`, chmod CLI bins |
 | `npm test` | Node test runner (`test/**/*.test.ts`) |
+| `npm run playbook:sync` | Regenerate `policy/playbook.yaml` for all `yyng-default` rules (keeps hand-written entries) |
 | `node dist/cli.js scan -p fixtures/sample-repo` | Smoke scan against fixture repo |
 
 CI (`.github/workflows/ci.yml`) runs build, tests, a sample scan, baseline from report, and verify on Ubuntu.
@@ -32,6 +33,7 @@ CI (`.github/workflows/ci.yml`) runs build, tests, a sample scan, baseline from 
 - Add or change detection rules in [`policy/packs/`](policy/packs/) and dependency metadata in [`policy/dependency-catalog.yaml`](policy/dependency-catalog.yaml).
 - Do **not** hardcode catalog package labels or policy text in TypeScript when YAML can express it.
 - After pack edits, run `npm test` (policy load tests) and update the **Rules** column in [README.md](README.md) **Policy** table if counts changed (`policy --list` or `loadPolicyPack(id).rules.length`).
+- After adding or renaming rule ids, run `npm run playbook:sync`, then `npm run policy:manifest` — CI expects `playbook.yaml` to cover every merged rule (`test/playbook-coverage.test.ts`).
 
 ### Code changes
 

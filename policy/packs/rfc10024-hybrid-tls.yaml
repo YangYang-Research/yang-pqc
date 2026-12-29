@@ -1,0 +1,15 @@
+id: rfc10024-hybrid-tls
+version: 1
+rules:
+  - id: rfc10024-hybrid-cipher-named
+    category: tls
+    patterns:
+      - "X25519MLKEM768"
+      - "P256MLKEM768"
+      - "TLS_.*MLKEM"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: [Monitor PQ TLS standards drift]
+    priority: P3
+    severity: low
+    policy_violations: [rfc10024.hybrid_cipher]

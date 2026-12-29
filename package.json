@@ -5,8 +5,7 @@
   "type": "module",
   "bin": {
     "yang-pqc": "bin/yang-pqc.js",
-    "pqc-cbom": "bin/pqc-cbom.js",
-    "yang-pqc-scan": "bin/yang-pqc-scan.js"
+    "pqc-cbom": "bin/pqc-cbom.js"
   },
   "files": [
     "bin",
@@ -14,6 +13,7 @@
     "policy",
     "schemas",
     "README.md",
+    "USAGE.md",
     "INTEGRATION.md",
     "LICENSE"
   ],
@@ -24,6 +24,7 @@
     "build": "tsc -p tsconfig.json && chmod +x bin/*.js",
     "test": "node --import tsx --test test/**/*.test.ts",
     "policy:manifest": "npm run build && node scripts/generate-policy-manifest.mjs",
+    "playbook:sync": "npm run build && node --import tsx scripts/sync-playbook.ts",
     "prepublishOnly": "npm run build",
     "prepare": "npm run build"
   },

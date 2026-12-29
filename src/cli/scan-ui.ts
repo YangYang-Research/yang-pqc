@@ -88,59 +88,96 @@ export function printScanBanner(opts: {
   err();
 }
 
-const SCAN_PHASE_ORDER = [
+/** Repo walk phases (execution order in `runScan`). */
+export const FILESYSTEM_SCAN_STEPS = [
   "source-code",
   "config",
+  "ssh-config",
+  "infra-config",
   "ast",
   "key-material",
   "secret-material",
   "dependencies",
-  "tls-endpoint",
 ] as const;
+
+/** Scan-section steps for this run (remote probes after walk). */
+export function buildScanSteps(opts: {
+  filesystem?: boolean;
+  auditLocalKeys?: boolean;
+  tls?: boolean;
+  tlsLog?: boolean;
+  jwks?: boolean;
+}): string[] {
+  const steps: string[] = [];
+  if (opts.filesystem) steps.push(...FILESYSTEM_SCAN_STEPS);
+  if (opts.auditLocalKeys) steps.push("local-ssh-keys");
+  if (opts.tls) steps.push("tls-endpoint", "tls-pq-offer");
+  if (opts.tlsLog) steps.push("tls-log");
+  if (opts.jwks) steps.push("jwks");
+  return steps;
+}
 
 /** In-progress line (`[→]`). */
 const SCAN_PHASE_ACTIVE: Record<string, string> = {
   "source-code": "Source code scanning",
   config: "Config file scanning",
+  "ssh-config": "OpenSSH config scanning",
+  "infra-config": "Server TLS config scanning",
   ast: "AST scanning",
   "key-material": "Key material scanning",
   "secret-material": "Secret material scanning",
   dependencies: "Dependency scanning",
+  "local-ssh-keys": "Local ~/.ssh audit",
   "tls-endpoint": "TLS endpoint probing",
+  "tls-pq-offer": "PQ TLS offer probe",
+  "tls-log": "TLS session log parsing",
+  jwks: "JWKS / OIDC discovery",
 };
 
 /** Success line (`[✓]`). */
 const SCAN_PHASE_COMPLETE: Record<string, string> = {
   "source-code": "Source code scan complete",
   config: "Config file scan complete",
+  "ssh-config": "OpenSSH config scan complete",
+  "infra-config": "Server TLS config scan complete",
   ast: "AST scan complete",
   "key-material": "Key material scan complete",
   "secret-material": "Secret material scan complete",
   dependencies: "Dependency scan complete",
+  "local-ssh-keys": "Local ~/.ssh audit complete",
   "tls-endpoint": "TLS endpoint probe complete",
+  "tls-pq-offer": "PQ TLS offer probe complete",
+  "tls-log": "TLS session log parse complete",
+  jwks: "JWKS probe complete",
 };
 
 const SCAN_PHASE_FAILED: Record<string, string> = {
   "source-code": "Source code scan failed",
   config: "Config file scan failed",
+  "ssh-config": "OpenSSH config scan failed",
+  "infra-config": "Server TLS config scan failed",
   ast: "AST scan failed",
   "key-material": "Key material scan failed",
   "secret-material": "Secret material scan failed",
   dependencies: "Dependency scan failed",
+  "local-ssh-keys": "Local ~/.ssh audit failed",
   "tls-endpoint": "TLS endpoint probe failed",
+  "tls-pq-offer": "PQ TLS offer probe failed",
+  "tls-log": "TLS session log parse failed",
+  jwks: "JWKS probe failed",
 };
-
-const SCAN_PHASE_TOTAL = SCAN_PHASE_ORDER.length;
 
 export function buildDiscoverySteps(opts: {
   git?: boolean;
   walk?: boolean;
   tls?: boolean;
+  ssh?: boolean;
 }): string[] {
   const steps: string[] = [];
   if (opts.git) steps.push("git-fetch");
   if (opts.walk) steps.push("discovery");
   if (opts.tls) steps.push("tls-connecting", "tls-connected");
+  if (opts.ssh) steps.push("ssh-connecting", "ssh-connected");
   return steps;
 }
 
@@ -160,6 +197,10 @@ function discoveryPhaseActiveLabel(phaseId: string): string {
       return "Connecting...";
     case "tls-connected":
       return "Connected";
+    case "ssh-connecting":
+      return "SSH KEX probe...";
+    case "ssh-connected":
+      return "SSH probe complete";
     default:
       return phaseId;
   }
@@ -175,6 +216,10 @@ function discoveryPhaseDoneLabel(phaseId: string): string {
       return "Connected";
     case "tls-connected":
       return "Protocol & Cipher";
+    case "ssh-connecting":
+      return "SSH KEX probe";
+    case "ssh-connected":
+      return "SSH algorithms";
     default:
       return "Complete";
   }
@@ -201,9 +246,10 @@ function scanPhaseFailedLabel(phaseId: string): string {
   return SCAN_PHASE_FAILED[phaseId] ?? `${phaseId} failed`;
 }
 
-function scanPhaseIndex(phaseId: string): number {
-  const i = SCAN_PHASE_ORDER.indexOf(phaseId as (typeof SCAN_PHASE_ORDER)[number]);
-  return i >= 0 ? i + 1 : 0;
+function scanStepPrefix(phaseId: string, scanSteps: readonly string[]): string {
+  const i = scanSteps.indexOf(phaseId);
+  if (i < 0) return "";
+  return `${DIM}[${i + 1}/${scanSteps.length}]${RESET} `;
 }
 
 const SECTION_INDENT = "  ";
@@ -222,12 +268,18 @@ export function createScanReporter(opts: {
   scanRoot: string;
   /** Ordered Discovery phases (git fetch, walk, TLS connect, …). */
   discoverySteps?: readonly string[];
+  /** Ordered Scan-section phases for this run (`buildScanSteps`). */
+  scanSteps?: readonly string[];
 }): ScanReporter {
   let scanRoot = resolve(opts.scanRoot);
   const discoverySteps =
     opts.discoverySteps && opts.discoverySteps.length > 0
       ? opts.discoverySteps
       : buildDiscoverySteps({ walk: true });
+  const scanSteps =
+    opts.scanSteps && opts.scanSteps.length > 0
+      ? opts.scanSteps
+      : buildScanSteps({ filesystem: true });
   const timings = new Map<string, number>();
   let progressActive = false;
   let lastProgressPath = "";
@@ -322,8 +374,7 @@ export function createScanReporter(opts: {
       }
 
       openScanSection();
-      const n = scanPhaseIndex(phaseId);
-      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      const step = scanStepPrefix(phaseId, scanSteps);
       err(`${SECTION_INDENT}${step}${GREEN}[→]${RESET} ${scanPhaseActiveLabel(phaseId)}...`);
     },
     phaseDone(phaseId, findingCount, detail) {
@@ -366,8 +417,7 @@ export function createScanReporter(opts: {
         return;
       }
 
-      const n = scanPhaseIndex(phaseId);
-      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      const step = scanStepPrefix(phaseId, scanSteps);
       const unit = `${findingCount} raw hit${findingCount === 1 ? "" : "s"}`;
       const extra = detail ? ` ${DIM}(${detail})${RESET}` : "";
       err(
@@ -406,8 +456,7 @@ export function createScanReporter(opts: {
       }
 
       openScanSection();
-      const n = scanPhaseIndex(phaseId);
-      const step = n > 0 ? `${DIM}[${n}/${SCAN_PHASE_TOTAL}]${RESET} ` : "";
+      const step = scanStepPrefix(phaseId, scanSteps);
       err(
         `${SECTION_INDENT}${step}${RED}[✗]${RESET} ${scanPhaseFailedLabel(phaseId)}${tail}`,
       );
@@ -505,11 +554,26 @@ function formatScanResultHeadline(summary: ScanSummary, durationMs?: number): st
         : kind === "fail"
           ? `${RED}[✗]${RESET}`
           : `${YELLOW}[!]${RESET}`;
-    return `${SECTION_INDENT}${icon} ${label} ${DIM}-${RESET} ${unit}${time}`;
+    const score =
+      summary.quantum_readiness_score != null
+        ? ` ${DIM}·${RESET} PQC score ${summary.quantum_readiness_score}/100`
+        : "";
+    const dynamic =
+      summary.unresolved_dynamic?.total
+        ? ` ${DIM}·${RESET} ${summary.unresolved_dynamic.total} dynamic crypto (unresolved)`
+        : "";
+    return `${SECTION_INDENT}${icon} ${label} ${DIM}-${RESET} ${unit}${score}${dynamic}${time}`;
   }
   const tag = kind === "pass" ? "[PASS]" : kind === "fail" ? "[FAIL]" : "[WARN]";
   const timePlain = durationMs != null ? ` · ${formatScanDuration(durationMs)}` : "";
-  return `${SECTION_INDENT}${tag} ${label} - ${unit}${timePlain}`;
+  const scorePlain =
+    summary.quantum_readiness_score != null
+      ? ` · PQC score ${summary.quantum_readiness_score}/100`
+      : "";
+  const dynamicPlain = summary.unresolved_dynamic?.total
+    ? ` · ${summary.unresolved_dynamic.total} dynamic crypto (unresolved)`
+    : "";
+  return `${SECTION_INDENT}${tag} ${label} - ${unit}${scorePlain}${dynamicPlain}${timePlain}`;
 }
 
 export function formatScanSummary(

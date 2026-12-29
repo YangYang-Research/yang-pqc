@@ -1,0 +1,1428 @@
+version: 1
+entries:
+  aes-128-192-weak:
+    summary: "Remediate aes-128-192-weak (symmetric): grover_weakened, NIST transition. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `aes-128-192-weak`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule aes-128-192-weak. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  aes-256-gcm-ok:
+    summary: "Remediate aes-256-gcm-ok (symmetric): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `aes-256-gcm-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule aes-256-gcm-ok. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  aes-256-non-aead:
+    summary: "Remediate aes-256-non-aead (symmetric): grover_weakened, NIST transition. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `aes-256-non-aead`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule aes-256-non-aead. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  android-jvm-crypto-weak:
+    summary: "Remediate android-jvm-crypto-weak (mac): grover_weakened, NIST transition. Prefer: SHA-384; HMAC-SHA-384;
+      AES-256-GCM; ML-DSA for asymmetric."
+    steps:
+      - Find all scan hits for rule `android-jvm-crypto-weak`
+      - "Apply remediation: SHA-384, HMAC-SHA-384, AES-256-GCM, ML-DSA for asymmetric"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule android-jvm-crypto-weak. For each hit, propose a minimal safe change,
+      mention SHA-384, HMAC-SHA-384, AES-256-GCM, ML-DSA for asymmetric, and note test/rollback steps.
+  ast.csharp-crypto-create-dynamic:
+    summary: Dynamic .NET HashAlgorithm.Create
+    steps:
+      - Use typed SHA384 / AES-GCM instead of Create(string)
+      - Re-run scan
+    agent_prompt: Pin .NET crypto algorithm factory calls.
+  ast.go-crypto-dynamic:
+    summary: Dynamic Go crypto.Hash / hash selection
+    steps:
+      - Pin crypto.SHA384 or explicit cipher suites
+      - Re-run scan
+    agent_prompt: Remediate dynamic hash/suite selection in Go crypto code.
+  ast.js-crypto-dynamic:
+    summary: Dynamic Node/WebCrypto algorithm selection
+    steps:
+      - Pin createHash/createHmac/subtle.digest to SHA-384 or PQC names
+      - Re-run scan
+    agent_prompt: Fix dynamic crypto API usage in JS/TS; use explicit algorithm constants.
+  ast.jvm-crypto-getinstance:
+    summary: Dynamic JCA getInstance — algorithm not pinned
+    steps:
+      - Replace variable algorithm with SHA-384 / AES-GCM / ML-DSA constants
+      - Re-run scan
+    agent_prompt: Pin Java javax.crypto algorithms; eliminate dynamic getInstance strings.
+  ast.python-hashlib-dynamic:
+    summary: Dynamic hashlib/hmac algorithm name
+    steps:
+      - Pin sha384 or PQC module calls
+      - Re-run scan
+    agent_prompt: Replace variable hashlib.new/hmac.new names with constants.
+  asymmetric-openssh-pub:
+    summary: "Remediate asymmetric-openssh-pub (asymmetric_sig): shor_broken, NIST transition. Prefer: ML-DSA-65; rotate SSH
+      host/user keys on PQ roadmap."
+    steps:
+      - Find all scan hits for rule `asymmetric-openssh-pub`
+      - "Apply remediation: ML-DSA-65, rotate SSH host/user keys on PQ roadmap"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule asymmetric-openssh-pub. For each hit, propose a minimal safe change,
+      mention ML-DSA-65, rotate SSH host/user keys on PQ roadmap, and note test/rollback steps.
+  asymmetric-pkcs8-pem:
+    summary: "Remediate asymmetric-pkcs8-pem (asymmetric_sig): shor_broken, NIST transition. Prefer: ML-DSA-65; ML-KEM-768;
+      parse key and replace classical material."
+    steps:
+      - Find all scan hits for rule `asymmetric-pkcs8-pem`
+      - "Apply remediation: ML-DSA-65, ML-KEM-768, parse key and replace classical material"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule asymmetric-pkcs8-pem. For each hit, propose a minimal safe change,
+      mention ML-DSA-65, ML-KEM-768, parse key and replace classical material, and note test/rollback steps.
+  bsi-classical-ec-only:
+    summary: "Remediate bsi-classical-ec-only (asymmetric_kem): shor_broken, NIST transition. Prefer: Hybrid ML-KEM with
+      classical KEX."
+    steps:
+      - Find all scan hits for rule `bsi-classical-ec-only`
+      - "Apply remediation: Hybrid ML-KEM with classical KEX"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule bsi-classical-ec-only. For each hit, propose a minimal safe change,
+      mention Hybrid ML-KEM with classical KEX, and note test/rollback steps.
+  bsi-classical-rsa-only:
+    summary: "Remediate bsi-classical-rsa-only (asymmetric_sig): shor_broken, NIST transition. Prefer: Hybrid ML-KEM-768 +
+      RSA; or ML-KEM-only after risk analysis."
+    steps:
+      - Find all scan hits for rule `bsi-classical-rsa-only`
+      - "Apply remediation: Hybrid ML-KEM-768 + RSA, or ML-KEM-only after risk analysis"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule bsi-classical-rsa-only. For each hit, propose a minimal safe change,
+      mention Hybrid ML-KEM-768 + RSA, or ML-KEM-only after risk analysis, and note test/rollback steps.
+  bsi-pqc-hybrid-ok:
+    summary: "Remediate bsi-pqc-hybrid-ok (tls): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `bsi-pqc-hybrid-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule bsi-pqc-hybrid-ok. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  bsi-sha256-interim:
+    summary: "Remediate bsi-sha256-interim (hash): classical_weak, NIST transition. Prefer: SHA-384 for long-term integrity."
+    steps:
+      - Find all scan hits for rule `bsi-sha256-interim`
+      - "Apply remediation: SHA-384 for long-term integrity"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule bsi-sha256-interim. For each hit, propose a minimal safe change,
+      mention SHA-384 for long-term integrity, and note test/rollback steps.
+  bsi-sn-dl-sensitive:
+    summary: "Remediate bsi-sn-dl-sensitive (config): shor_broken, NIST transition. Prefer: PQ/hybrid for SN/DL data;
+      migrate by 2030."
+    steps:
+      - Find all scan hits for rule `bsi-sn-dl-sensitive`
+      - "Apply remediation: PQ/hybrid for SN/DL data; migrate by 2030"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule bsi-sn-dl-sensitive. For each hit, propose a minimal safe change,
+      mention PQ/hybrid for SN/DL data; migrate by 2030, and note test/rollback steps.
+  bsi-tls-classical:
+    summary: "Remediate bsi-tls-classical (tls): shor_broken, NIST transition. Prefer: TLS 1.3 with hybrid PQ KEX."
+    steps:
+      - Find all scan hits for rule `bsi-tls-classical`
+      - "Apply remediation: TLS 1.3 with hybrid PQ KEX"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule bsi-tls-classical. For each hit, propose a minimal safe change, mention
+      TLS 1.3 with hybrid PQ KEX, and note test/rollback steps.
+  camellia-symmetric:
+    summary: "Remediate camellia-symmetric (symmetric): grover_weakened, NIST transition. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `camellia-symmetric`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule camellia-symmetric. For each hit, propose a minimal safe change,
+      mention AES-256-GCM, and note test/rollback steps.
+  chacha20-symmetric:
+    summary: "Remediate chacha20-symmetric (symmetric): ok, NIST allowed. Prefer: ChaCha20-Poly1305."
+    steps:
+      - Find all scan hits for rule `chacha20-symmetric`
+      - "Apply remediation: ChaCha20-Poly1305"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule chacha20-symmetric. For each hit, propose a minimal safe change,
+      mention ChaCha20-Poly1305, and note test/rollback steps.
+  cnsa-aes-not-256:
+    summary: "Remediate cnsa-aes-not-256 (symmetric): grover_weakened, NIST disallowed. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `cnsa-aes-not-256`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule cnsa-aes-not-256. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  cnsa-classical-pk:
+    summary: "Remediate cnsa-classical-pk (asymmetric_sig): shor_broken, NIST deprecated. Prefer: ML-KEM-1024; ML-DSA-87."
+    steps:
+      - Find all scan hits for rule `cnsa-classical-pk`
+      - "Apply remediation: ML-KEM-1024, ML-DSA-87"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-classical-pk. For each hit, propose a minimal safe change, mention
+      ML-KEM-1024, ML-DSA-87, and note test/rollback steps.
+  cnsa-eddsa-transition:
+    summary: "Remediate cnsa-eddsa-transition (asymmetric_sig): shor_broken, NIST transition. Prefer: ML-DSA-87."
+    steps:
+      - Find all scan hits for rule `cnsa-eddsa-transition`
+      - "Apply remediation: ML-DSA-87"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-eddsa-transition. For each hit, propose a minimal safe change,
+      mention ML-DSA-87, and note test/rollback steps.
+  cnsa-hash-not-sha384:
+    summary: "Remediate cnsa-hash-not-sha384 (hash): classical_weak, NIST transition. Prefer: SHA-384; SHA-512."
+    steps:
+      - Find all scan hits for rule `cnsa-hash-not-sha384`
+      - "Apply remediation: SHA-384, SHA-512"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule cnsa-hash-not-sha384. For each hit, propose a minimal safe change,
+      mention SHA-384, SHA-512, and note test/rollback steps.
+  cnsa-ml-dsa-87-ok:
+    summary: "Remediate cnsa-ml-dsa-87-ok (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `cnsa-ml-dsa-87-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-ml-dsa-87-ok. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  cnsa-ml-dsa-not-87:
+    summary: "Remediate cnsa-ml-dsa-not-87 (asymmetric_sig): ok, NIST transition. Prefer: ML-DSA-87."
+    steps:
+      - Find all scan hits for rule `cnsa-ml-dsa-not-87`
+      - "Apply remediation: ML-DSA-87"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-ml-dsa-not-87. For each hit, propose a minimal safe change,
+      mention ML-DSA-87, and note test/rollback steps.
+  cnsa-ml-kem-1024-ok:
+    summary: "Remediate cnsa-ml-kem-1024-ok (asymmetric_kem): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `cnsa-ml-kem-1024-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-ml-kem-1024-ok. For each hit, propose a minimal safe change,
+      mention see policy recommend[], and note test/rollback steps.
+  cnsa-ml-kem-not-1024:
+    summary: "Remediate cnsa-ml-kem-not-1024 (asymmetric_kem): ok, NIST transition. Prefer: ML-KEM-1024."
+    steps:
+      - Find all scan hits for rule `cnsa-ml-kem-not-1024`
+      - "Apply remediation: ML-KEM-1024"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule cnsa-ml-kem-not-1024. For each hit, propose a minimal safe change,
+      mention ML-KEM-1024, and note test/rollback steps.
+  config-secret-default:
+    summary: "Remediate config-secret-default (config): classical_weak, NIST disallowed. Prefer: Require the secret from the
+      environment; do not ship a default."
+    steps:
+      - Find all scan hits for rule `config-secret-default`
+      - "Apply remediation: Require the secret from the environment; do not ship a default"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule config-secret-default. For each hit, propose a minimal safe change,
+      mention Require the secret from the environment; do not ship a default, and note test/rollback steps.
+  des-3des-weak:
+    summary: "Remediate des-3des-weak (symmetric): classical_weak, NIST disallowed. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `des-3des-weak`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule des-3des-weak. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  dh-dsa-classical:
+    summary: "Remediate dh-dsa-classical (asymmetric_kem): shor_broken, NIST deprecated. Prefer: ML-KEM-768; ML-DSA-65."
+    steps:
+      - Find all scan hits for rule `dh-dsa-classical`
+      - "Apply remediation: ML-KEM-768, ML-DSA-65"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule dh-dsa-classical. For each hit, propose a minimal safe change, mention
+      ML-KEM-768, ML-DSA-65, and note test/rollback steps.
+  ecdsa-ecdh-kex:
+    summary: Classical elliptic-curve key exchange or signatures
+    steps:
+      - Identify curve (P-256 vs P-384)
+      - Plan hybrid TLS or larger curves
+    agent_prompt: Identify curve sizes for EC keys and TLS configs; flag P-256 long-lived uses.
+  eu-classical-kex-code:
+    summary: "Remediate eu-classical-kex-code (asymmetric_kem): shor_broken, NIST transition. Prefer: Deploy PQC in hybrid
+      solutions."
+    steps:
+      - Find all scan hits for rule `eu-classical-kex-code`
+      - "Apply remediation: Deploy PQC in hybrid solutions"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule eu-classical-kex-code. For each hit, propose a minimal safe change,
+      mention Deploy PQC in hybrid solutions, and note test/rollback steps.
+  eu-classical-pki:
+    summary: "Remediate eu-classical-pki (asymmetric_sig): shor_broken, NIST transition. Prefer: PQ or hybrid certificates;
+      roadmap by 2030."
+    steps:
+      - Find all scan hits for rule `eu-classical-pki`
+      - "Apply remediation: PQ or hybrid certificates; roadmap by 2030"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule eu-classical-pki. For each hit, propose a minimal safe change, mention
+      PQ or hybrid certificates; roadmap by 2030, and note test/rollback steps.
+  eu-pqc-deployed-ok:
+    summary: "Remediate eu-pqc-deployed-ok (asymmetric_kem): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `eu-pqc-deployed-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule eu-pqc-deployed-ok. For each hit, propose a minimal safe change,
+      mention see policy recommend[], and note test/rollback steps.
+  eu-tls-legacy:
+    summary: "Remediate eu-tls-legacy (tls): classical_weak, NIST transition. Prefer: TLS 1.3 + hybrid PQC."
+    steps:
+      - Find all scan hits for rule `eu-tls-legacy`
+      - "Apply remediation: TLS 1.3 + hybrid PQC"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule eu-tls-legacy. For each hit, propose a minimal safe change, mention TLS
+      1.3 + hybrid PQC, and note test/rollback steps.
+  hash-sha256-internal:
+    summary: "Remediate hash-sha256-internal (hash): grover_weakened, NIST allowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `hash-sha256-internal`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule hash-sha256-internal. For each hit, propose a minimal safe change,
+      mention SHA-384, and note test/rollback steps.
+  hash-sha384-ok:
+    summary: "Remediate hash-sha384-ok (hash): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `hash-sha384-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule hash-sha384-ok. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  hash-sha512-internal:
+    summary: "Remediate hash-sha512-internal (hash): ok, NIST allowed. Prefer: SHA-384; SHA-512."
+    steps:
+      - Find all scan hits for rule `hash-sha512-internal`
+      - "Apply remediation: SHA-384, SHA-512"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule hash-sha512-internal. For each hit, propose a minimal safe change,
+      mention SHA-384, SHA-512, and note test/rollback steps.
+  hmac-sha256-internal:
+    summary: "Remediate hmac-sha256-internal (mac): grover_weakened, NIST allowed. Prefer: HMAC-SHA-384."
+    steps:
+      - Find all scan hits for rule `hmac-sha256-internal`
+      - "Apply remediation: HMAC-SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule hmac-sha256-internal. For each hit, propose a minimal safe change,
+      mention HMAC-SHA-384, and note test/rollback steps.
+  hs384-ok:
+    summary: "Remediate hs384-ok (jwt): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `hs384-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule hs384-ok. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  infra-apache-sslv3:
+    summary: "Remediate infra-apache-sslv3 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
+    steps:
+      - Find all scan hits for rule `infra-apache-sslv3`
+      - "Apply remediation: [object Object]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-apache-sslv3. For each hit, propose a minimal safe change,
+      mention [object Object], and note test/rollback steps.
+  infra-caddy-tls10:
+    summary: "Remediate infra-caddy-tls10 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
+    steps:
+      - Find all scan hits for rule `infra-caddy-tls10`
+      - "Apply remediation: [object Object]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-caddy-tls10. For each hit, propose a minimal safe change, mention
+      [object Object], and note test/rollback steps.
+  infra-envoy-tls10:
+    summary: "Remediate infra-envoy-tls10 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
+    steps:
+      - Find all scan hits for rule `infra-envoy-tls10`
+      - "Apply remediation: [object Object]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-envoy-tls10. For each hit, propose a minimal safe change, mention
+      [object Object], and note test/rollback steps.
+  infra-haproxy-sslv3:
+    summary: "Remediate infra-haproxy-sslv3 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
+    steps:
+      - Find all scan hits for rule `infra-haproxy-sslv3`
+      - "Apply remediation: [object Object]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-haproxy-sslv3. For each hit, propose a minimal safe change,
+      mention [object Object], and note test/rollback steps.
+  infra-java-tls-weak:
+    summary: "Remediate infra-java-tls-weak (tls): classical_weak, NIST transition. Prefer: Java 17+ default TLSv1.2+;
+      enable ML-KEM when available."
+    steps:
+      - Find all scan hits for rule `infra-java-tls-weak`
+      - "Apply remediation: Java 17+ default TLSv1.2+, enable ML-KEM when available"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-java-tls-weak. For each hit, propose a minimal safe change,
+      mention Java 17+ default TLSv1.2+, enable ML-KEM when available, and note test/rollback steps.
+  infra-nginx-tls10:
+    summary: "Remediate infra-nginx-tls10 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
+    steps:
+      - Find all scan hits for rule `infra-nginx-tls10`
+      - "Apply remediation: [object Object]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule infra-nginx-tls10. For each hit, propose a minimal safe change, mention
+      [object Object], and note test/rollback steps.
+  infra-ssh-kex-nistp256:
+    summary: OpenSSH still offers classical NIST P-256 KEX
+    steps:
+      - Add curve25519-sha256 and PQ KEX when sshd supports
+      - Remove ecdh-sha2-nistp256 where possible
+    stacks:
+      nginx: N/A — fix sshd_config KexAlgorithms on jump hosts
+      apache: N/A
+    agent_prompt: Produce sshd_config KexAlgorithms line using curve25519 and sntrup761x25519-sha512 / mlkem768x25519-sha256.
+  infra-ssh-kex-sha1:
+    summary: "Remediate infra-ssh-kex-sha1 (ssh): classical_weak, NIST disallowed. Prefer: curve25519-sha256;
+      sntrup761x25519-sha512."
+    steps:
+      - Find all scan hits for rule `infra-ssh-kex-sha1`
+      - "Apply remediation: curve25519-sha256, sntrup761x25519-sha512"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: N/A — sshd_config KexAlgorithms / Ciphers
+      apache: N/A — sshd_config
+      go: golang.org/x/crypto/ssh Config
+    agent_prompt: You are remediating PQ policy rule infra-ssh-kex-sha1. For each hit, propose a minimal safe change,
+      mention curve25519-sha256, sntrup761x25519-sha512, and note test/rollback steps.
+  infra-ssh-pq-kex:
+    summary: "Remediate infra-ssh-pq-kex (ssh): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `infra-ssh-pq-kex`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: N/A — sshd_config KexAlgorithms / Ciphers
+      apache: N/A — sshd_config
+      go: golang.org/x/crypto/ssh Config
+    agent_prompt: You are remediating PQ policy rule infra-ssh-pq-kex. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  inv-hs384:
+    summary: "Remediate inv-hs384 (jwt): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `inv-hs384`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule inv-hs384. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  inv-hybrid-tls:
+    summary: "Remediate inv-hybrid-tls (tls): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `inv-hybrid-tls`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule inv-hybrid-tls. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  inv-ml-dsa:
+    summary: "Remediate inv-ml-dsa (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `inv-ml-dsa`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule inv-ml-dsa. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  inv-ml-kem:
+    summary: Post-quantum KEM present — record and protect
+    steps:
+      - Verify deployment is intentional
+      - Document hybrid vs pure PQ usage
+    agent_prompt: Confirm ML-KEM usage is production-intended and list dependent services.
+  inv-sha384-plus:
+    summary: "Remediate inv-sha384-plus (hash): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `inv-sha384-plus`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule inv-sha384-plus. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  inv-slh-dsa:
+    summary: "Remediate inv-slh-dsa (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `inv-slh-dsa`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule inv-slh-dsa. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  ios-security-classical:
+    summary: "Remediate ios-security-classical (asymmetric_sig): shor_broken, NIST transition. Prefer: CryptoKit PQC-capable
+      APIs where available; AES-256-GCM; SHA-384; ML-DSA."
+    steps:
+      - Find all scan hits for rule `ios-security-classical`
+      - "Apply remediation: CryptoKit PQC-capable APIs where available, AES-256-GCM, SHA-384, ML-DSA"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule ios-security-classical. For each hit, propose a minimal safe change,
+      mention CryptoKit PQC-capable APIs where available, AES-256-GCM, SHA-384, ML-DSA, and note test/rollback steps.
+  jwks-probe-inconclusive:
+    summary: JWKS / OIDC discovery probe inconclusive
+    steps:
+      - Verify JWKS URL and TLS
+      - Check OIDC discovery document
+    agent_prompt: Fix JWKS URL or discovery issues and list expected algorithms.
+  jwt-alg-none:
+    summary: "Remediate jwt-alg-none (jwt): classical_weak, NIST disallowed. Prefer: HS384; reject unsigned tokens."
+    steps:
+      - Find all scan hits for rule `jwt-alg-none`
+      - "Apply remediation: HS384, reject unsigned tokens"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule jwt-alg-none. For each hit, propose a minimal safe change, mention
+      HS384, reject unsigned tokens, and note test/rollback steps.
+  jwt-classical-asymmetric:
+    summary: "Remediate jwt-classical-asymmetric (jwt): shor_broken, NIST transition. Prefer: ML-DSA-65."
+    steps:
+      - Find all scan hits for rule `jwt-classical-asymmetric`
+      - "Apply remediation: ML-DSA-65"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule jwt-classical-asymmetric. For each hit, propose a minimal safe change,
+      mention ML-DSA-65, and note test/rollback steps.
+  jwt-hmac-short-key:
+    summary: "Remediate jwt-hmac-short-key (mac): classical_weak, NIST transition. Prefer: HMAC key at least 64 bytes; HS384
+      or HS512."
+    steps:
+      - Find all scan hits for rule `jwt-hmac-short-key`
+      - "Apply remediation: HMAC key at least 64 bytes, HS384 or HS512"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule jwt-hmac-short-key. For each hit, propose a minimal safe change,
+      mention HMAC key at least 64 bytes, HS384 or HS512, and note test/rollback steps.
+  jwt-hs256:
+    summary: Replace symmetric JWT signing with asymmetric PQ-ready algorithms
+    steps:
+      - Rotate to RS/EC/ML-DSA with key management
+      - Drop HS* for new tokens
+    stacks:
+      go: Use golang-jwt with RS256/EdDSA; plan ML-DSA when library supports
+      java: "jjwt / Nimbus: migrate to EC or RSA; track PQ JOSE drafts"
+    agent_prompt: Refactor JWT issuance from HS256 to asymmetric algorithms with key rotation steps.
+  jwt-hs512:
+    summary: "Remediate jwt-hs512 (jwt): ok, NIST allowed. Prefer: HS384; HS512."
+    steps:
+      - Find all scan hits for rule `jwt-hs512`
+      - "Apply remediation: HS384, HS512"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule jwt-hs512. For each hit, propose a minimal safe change, mention HS384,
+      HS512, and note test/rollback steps.
+  jwt-jwe-key-management:
+    summary: "Remediate jwt-jwe-key-management (jwt): shor_broken, NIST transition. Prefer: ML-KEM-768; AES-256-GCM; HS384
+      for JWE where applicable."
+    steps:
+      - Find all scan hits for rule `jwt-jwe-key-management`
+      - "Apply remediation: ML-KEM-768, AES-256-GCM, HS384 for JWE where applicable"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are remediating PQ policy rule jwt-jwe-key-management. For each hit, propose a minimal safe change,
+      mention ML-KEM-768, AES-256-GCM, HS384 for JWE where applicable, and note test/rollback steps.
+  lib-boringssl-aws-lc:
+    summary: "Remediate lib-boringssl-aws-lc (crypto_lib): grover_weakened, NIST transition. Prefer: Track AWS-LC /
+      BoringSSL PQ KEM support; avoid custom cipher lists."
+    steps:
+      - Find all scan hits for rule `lib-boringssl-aws-lc`
+      - "Apply remediation: Track AWS-LC / BoringSSL PQ KEM support; avoid custom cipher lists"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-boringssl-aws-lc. For each hit, propose a minimal safe change,
+      mention Track AWS-LC / BoringSSL PQ KEM support; avoid custom cipher lists, and note test/rollback steps.
+  lib-go-crypto-tls:
+    summary: "Remediate lib-go-crypto-tls (crypto_lib): grover_weakened, NIST transition. Prefer: Go 1.24+ PQ experiment
+      flags; restrict CipherSuites; prefer TLS 1.3."
+    steps:
+      - Find all scan hits for rule `lib-go-crypto-tls`
+      - "Apply remediation: Go 1.24+ PQ experiment flags; restrict CipherSuites; prefer TLS 1.3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-go-crypto-tls. For each hit, propose a minimal safe change, mention
+      Go 1.24+ PQ experiment flags; restrict CipherSuites; prefer TLS 1.3, and note test/rollback steps.
+  lib-liboqs:
+    summary: "Remediate lib-liboqs (crypto_lib): ok, NIST allowed. Prefer: Pin algorithm name; migrate to NIST ML-KEM/ML-DSA
+      ids."
+    steps:
+      - Find all scan hits for rule `lib-liboqs`
+      - "Apply remediation: Pin algorithm name; migrate to NIST ML-KEM/ML-DSA ids"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-liboqs. For each hit, propose a minimal safe change, mention Pin
+      algorithm name; migrate to NIST ML-KEM/ML-DSA ids, and note test/rollback steps.
+  lib-noble-post-quantum:
+    summary: "Remediate lib-noble-post-quantum (crypto_lib): ok, NIST allowed. Prefer: Prefer ML-KEM-768 / ML-DSA-65; avoid
+      classical-only noble hashes for signing."
+    steps:
+      - Find all scan hits for rule `lib-noble-post-quantum`
+      - "Apply remediation: Prefer ML-KEM-768 / ML-DSA-65; avoid classical-only noble hashes for signing"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-noble-post-quantum. For each hit, propose a minimal safe change,
+      mention Prefer ML-KEM-768 / ML-DSA-65; avoid classical-only noble hashes for signing, and note test/rollback
+      steps.
+  lib-openssl-evp-legacy:
+    summary: "Remediate lib-openssl-evp-legacy (crypto_lib): shor_broken, NIST deprecated. Prefer: ML-DSA-65; ML-KEM-768;
+      OpenSSL 3.x with provider-pqc."
+    steps:
+      - Find all scan hits for rule `lib-openssl-evp-legacy`
+      - "Apply remediation: ML-DSA-65, ML-KEM-768, OpenSSL 3.x with provider-pqc"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-openssl-evp-legacy. For each hit, propose a minimal safe change,
+      mention ML-DSA-65, ML-KEM-768, OpenSSL 3.x with provider-pqc, and note test/rollback steps.
+  lib-openssl-pqc-provider:
+    summary: "Remediate lib-openssl-pqc-provider (crypto_lib): ok, NIST allowed. Prefer: Verify hybrid KEX + cert chain;
+      document provider version."
+    steps:
+      - Find all scan hits for rule `lib-openssl-pqc-provider`
+      - "Apply remediation: Verify hybrid KEX + cert chain; document provider version"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-openssl-pqc-provider. For each hit, propose a minimal safe change,
+      mention Verify hybrid KEX + cert chain; document provider version, and note test/rollback steps.
+  lib-python-cryptography:
+    summary: "Remediate lib-python-cryptography (crypto_lib): grover_weakened, NIST transition. Prefer: SHA-384+; RSA size
+      audit; track ML-KEM in cryptography roadmap."
+    steps:
+      - Find all scan hits for rule `lib-python-cryptography`
+      - "Apply remediation: SHA-384+, RSA size audit, track ML-KEM in cryptography roadmap"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-python-cryptography. For each hit, propose a minimal safe change,
+      mention SHA-384+, RSA size audit, track ML-KEM in cryptography roadmap, and note test/rollback steps.
+  lib-rustls-classical:
+    summary: "Remediate lib-rustls-classical (crypto_lib): grover_weakened, NIST transition. Prefer: rustls-post-quantum;
+      hybrid KEX; track RFC 10024."
+    steps:
+      - Find all scan hits for rule `lib-rustls-classical`
+      - "Apply remediation: rustls-post-quantum, hybrid KEX, track RFC 10024"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-rustls-classical. For each hit, propose a minimal safe change,
+      mention rustls-post-quantum, hybrid KEX, track RFC 10024, and note test/rollback steps.
+  lib-rustls-pq:
+    summary: "Remediate lib-rustls-pq (crypto_lib): ok, NIST allowed. Prefer: Enable hybrid in ClientConfig; test middlebox
+      path."
+    steps:
+      - Find all scan hits for rule `lib-rustls-pq`
+      - "Apply remediation: Enable hybrid in ClientConfig; test middlebox path"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are remediating PQ policy rule lib-rustls-pq. For each hit, propose a minimal safe change, mention
+      Enable hybrid in ClientConfig; test middlebox path, and note test/rollback steps.
+  md5-sha1:
+    summary: "Remediate md5-sha1 (hash): classical_weak, NIST disallowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `md5-sha1`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule md5-sha1. For each hit, propose a minimal safe change, mention SHA-384,
+      and note test/rollback steps.
+  ml-dsa-ok:
+    summary: "Remediate ml-dsa-ok (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `ml-dsa-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule ml-dsa-ok. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  ml-kem-768-ok:
+    summary: "Remediate ml-kem-768-ok (asymmetric_kem): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `ml-kem-768-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule ml-kem-768-ok. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  ml-kem-non-default-param:
+    summary: "Remediate ml-kem-non-default-param (asymmetric_kem): ok, NIST allowed. Prefer: ML-KEM-768."
+    steps:
+      - Find all scan hits for rule `ml-kem-non-default-param`
+      - "Apply remediation: ML-KEM-768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule ml-kem-non-default-param. For each hit, propose a minimal safe change,
+      mention ML-KEM-768, and note test/rollback steps.
+  mobile-androidx-security:
+    summary: "Remediate mobile-androidx-security (kdf): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `mobile-androidx-security`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule mobile-androidx-security. For each hit, propose a minimal safe change,
+      mention see policy recommend[], and note test/rollback steps.
+  mobile-swift-cryptokit-import:
+    summary: "Remediate mobile-swift-cryptokit-import (hash): ok, NIST allowed. Prefer: Prefer platform PQ/hybrid TLS and
+      asymmetric APIs for new work."
+    steps:
+      - Find all scan hits for rule `mobile-swift-cryptokit-import`
+      - "Apply remediation: Prefer platform PQ/hybrid TLS and asymmetric APIs for new work"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule mobile-swift-cryptokit-import. For each hit, propose a minimal safe
+      change, mention Prefer platform PQ/hybrid TLS and asymmetric APIs for new work, and note test/rollback steps.
+  moz-prefer-13:
+    summary: "Remediate moz-prefer-13 (tls): classical_weak, NIST transition. Prefer: Prefer TLS 1.3."
+    steps:
+      - Find all scan hits for rule `moz-prefer-13`
+      - "Apply remediation: Prefer TLS 1.3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule moz-prefer-13. For each hit, propose a minimal safe change, mention
+      Prefer TLS 1.3, and note test/rollback steps.
+  moz-rc4-export:
+    summary: "Remediate moz-rc4-export (tls): classical_weak, NIST disallowed. Prefer: Modern AEAD ciphersuites."
+    steps:
+      - Find all scan hits for rule `moz-rc4-export`
+      - "Apply remediation: Modern AEAD ciphersuites"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule moz-rc4-export. For each hit, propose a minimal safe change, mention
+      Modern AEAD ciphersuites, and note test/rollback steps.
+  moz-sslv2-3:
+    summary: "Remediate moz-sslv2-3 (tls): classical_weak, NIST disallowed. Prefer: Disable SSLv2/v3."
+    steps:
+      - Find all scan hits for rule `moz-sslv2-3`
+      - "Apply remediation: Disable SSLv2/v3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule moz-sslv2-3. For each hit, propose a minimal safe change, mention
+      Disable SSLv2/v3, and note test/rollback steps.
+  moz-tls10-11:
+    summary: Raise minimum TLS to 1.2+ on all listeners
+    steps:
+      - Inventory TLS terminators and CDN settings
+      - Disable TLS 1.0/1.1 and retest clients
+    stacks:
+      nginx: ssl_protocols TLSv1.2 TLSv1.3;
+      apache: SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+      alb: Set SSL policy to ELBSecurityPolicy-TLS13-1-2-2021-06 or newer
+      go: config.MinVersion = tls.VersionTLS12 in crypto/tls Config
+    agent_prompt: List every TLS listener still allowing TLS 1.0/1.1 and produce a minimal config diff to enforce TLS 1.2+ only.
+  nist-rsa-any:
+    summary: "Remediate nist-rsa-any (asymmetric_sig): shor_broken, NIST deprecated. Prefer: ML-DSA-65; ML-KEM-768."
+    steps:
+      - Find all scan hits for rule `nist-rsa-any`
+      - "Apply remediation: ML-DSA-65, ML-KEM-768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule nist-rsa-any. For each hit, propose a minimal safe change, mention
+      ML-DSA-65, ML-KEM-768, and note test/rollback steps.
+  nist-sha1-disallowed:
+    summary: "Remediate nist-sha1-disallowed (hash): classical_weak, NIST disallowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `nist-sha1-disallowed`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule nist-sha1-disallowed. For each hit, propose a minimal safe change,
+      mention SHA-384, and note test/rollback steps.
+  nist8547-classical-kex:
+    summary: "Remediate nist8547-classical-kex (tls): shor_broken, NIST deprecated. Prefer: ML-KEM-768; X25519MLKEM768."
+    steps:
+      - Find all scan hits for rule `nist8547-classical-kex`
+      - "Apply remediation: ML-KEM-768, X25519MLKEM768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule nist8547-classical-kex. For each hit, propose a minimal safe change,
+      mention ML-KEM-768, X25519MLKEM768, and note test/rollback steps.
+  nist8547-ec-pk:
+    summary: "Remediate nist8547-ec-pk (asymmetric_sig): shor_broken, NIST deprecated. Prefer: ML-DSA-65; ML-KEM-768;
+      X25519MLKEM768."
+    steps:
+      - Find all scan hits for rule `nist8547-ec-pk`
+      - "Apply remediation: ML-DSA-65, ML-KEM-768, X25519MLKEM768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule nist8547-ec-pk. For each hit, propose a minimal safe change, mention
+      ML-DSA-65, ML-KEM-768, X25519MLKEM768, and note test/rollback steps.
+  nist8547-pq-ok:
+    summary: "Remediate nist8547-pq-ok (asymmetric_kem): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `nist8547-pq-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule nist8547-pq-ok. For each hit, propose a minimal safe change, mention
+      see policy recommend[], and note test/rollback steps.
+  nist8547-rsa-pk:
+    summary: "Remediate nist8547-rsa-pk (asymmetric_sig): shor_broken, NIST deprecated. Prefer: ML-DSA-65; ML-KEM-768."
+    steps:
+      - Find all scan hits for rule `nist8547-rsa-pk`
+      - "Apply remediation: ML-DSA-65, ML-KEM-768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule nist8547-rsa-pk. For each hit, propose a minimal safe change, mention
+      ML-DSA-65, ML-KEM-768, and note test/rollback steps.
+  nist8547-sha1:
+    summary: "Remediate nist8547-sha1 (hash): classical_weak, NIST disallowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `nist8547-sha1`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule nist8547-sha1. For each hit, propose a minimal safe change, mention
+      SHA-384, and note test/rollback steps.
+  nist8547-tls-deprecated:
+    summary: "Remediate nist8547-tls-deprecated (tls): classical_weak, NIST disallowed. Prefer: TLS 1.3."
+    steps:
+      - Find all scan hits for rule `nist8547-tls-deprecated`
+      - "Apply remediation: TLS 1.3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule nist8547-tls-deprecated. For each hit, propose a minimal safe change,
+      mention TLS 1.3, and note test/rollback steps.
+  nist8547-tls12-roadmap:
+    summary: "Remediate nist8547-tls12-roadmap (tls): classical_weak, NIST transition. Prefer: TLS 1.3 by 2030; PQ/hybrid KEX."
+    steps:
+      - Find all scan hits for rule `nist8547-tls12-roadmap`
+      - "Apply remediation: TLS 1.3 by 2030, PQ/hybrid KEX"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule nist8547-tls12-roadmap. For each hit, propose a minimal safe change,
+      mention TLS 1.3 by 2030, PQ/hybrid KEX, and note test/rollback steps.
+  nsa-eddsa:
+    summary: "Remediate nsa-eddsa (asymmetric_sig): shor_broken, NIST transition. Prefer: ML-DSA-65."
+    steps:
+      - Find all scan hits for rule `nsa-eddsa`
+      - "Apply remediation: ML-DSA-65"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule nsa-eddsa. For each hit, propose a minimal safe change, mention
+      ML-DSA-65, and note test/rollback steps.
+  nsa-p256-cert:
+    summary: Migrate short ECC certs toward P-384 or ML-DSA
+    steps:
+      - Renew with larger classical curve or PQ signature
+      - Update trust stores and pinning bundles
+    stacks:
+      alb: Reissue ACM cert with P-384 or import PQ cert when available
+      nginx: Replace ssl_certificate with renewed chain
+      java: Update keystore trust anchors and jdk.tls.disabledAlgorithms
+    agent_prompt: Create a certificate renewal checklist moving P-256 endpoints to P-384 or ML-DSA-65.
+  pbkdf2-sha256:
+    summary: "Remediate pbkdf2-sha256 (kdf): grover_weakened, NIST allowed. Prefer: PBKDF2-SHA-384."
+    steps:
+      - Find all scan hits for rule `pbkdf2-sha256`
+      - "Apply remediation: PBKDF2-SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule pbkdf2-sha256. For each hit, propose a minimal safe change, mention
+      PBKDF2-SHA-384, and note test/rollback steps.
+  pci-3des:
+    summary: "Remediate pci-3des (symmetric): classical_weak, NIST disallowed. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `pci-3des`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule pci-3des. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  pci-export-cipher:
+    summary: "Remediate pci-export-cipher (tls): classical_weak, NIST disallowed. Prefer: Strong authenticated ciphers."
+    steps:
+      - Find all scan hits for rule `pci-export-cipher`
+      - "Apply remediation: Strong authenticated ciphers"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule pci-export-cipher. For each hit, propose a minimal safe change, mention
+      Strong authenticated ciphers, and note test/rollback steps.
+  pci-rc4:
+    summary: "Remediate pci-rc4 (tls): classical_weak, NIST disallowed. Prefer: AES-GCM ciphersuites."
+    steps:
+      - Find all scan hits for rule `pci-rc4`
+      - "Apply remediation: AES-GCM ciphersuites"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule pci-rc4. For each hit, propose a minimal safe change, mention AES-GCM
+      ciphersuites, and note test/rollback steps.
+  pci-sslv3:
+    summary: "Remediate pci-sslv3 (tls): classical_weak, NIST disallowed. Prefer: Disable SSLv3."
+    steps:
+      - Find all scan hits for rule `pci-sslv3`
+      - "Apply remediation: Disable SSLv3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule pci-sslv3. For each hit, propose a minimal safe change, mention Disable
+      SSLv3, and note test/rollback steps.
+  pci-tls10-11:
+    summary: "Remediate pci-tls10-11 (tls): classical_weak, NIST disallowed. Prefer: TLS 1.2+ minimum; prefer TLS 1.3."
+    steps:
+      - Find all scan hits for rule `pci-tls10-11`
+      - "Apply remediation: TLS 1.2+ minimum; prefer TLS 1.3"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule pci-tls10-11. For each hit, propose a minimal safe change, mention TLS
+      1.2+ minimum; prefer TLS 1.3, and note test/rollback steps.
+  pp26-classical-tls12-only:
+    summary: "Remediate pp26-classical-tls12-only (tls): classical_weak, NIST transition. Prefer: Prefer TLS 1.3; hybrid KEX."
+    steps:
+      - Find all scan hits for rule `pp26-classical-tls12-only`
+      - "Apply remediation: Prefer TLS 1.3, hybrid KEX"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule pp26-classical-tls12-only. For each hit, propose a minimal safe change,
+      mention Prefer TLS 1.3, hybrid KEX, and note test/rollback steps.
+  pp26-ecdsa-p256:
+    summary: P-256 ECDSA maps to PP-26 tier-A
+    steps:
+      - Move to P-384 or hybrid PQ signatures for long-lived assets
+    agent_prompt: List P-256 signing keys and propose P-384 or ML-DSA replacement per service.
+  pp26-rsa-2048:
+    summary: RSA-2048 is PP-26 tier-A exposure
+    steps:
+      - Prioritize RSA-3072+ or ECDSA P-384 / ML-DSA migration
+      - Rotate keys before 2030 harvest-risk window
+    agent_prompt: Enumerate RSA-2048 keys/certs in scope and rank rotation order with owner and dependency impact.
+  rfc10024-hybrid-cipher-named:
+    summary: "Remediate rfc10024-hybrid-cipher-named (tls): ok, NIST allowed. Prefer: Monitor PQ TLS standards drift."
+    steps:
+      - Find all scan hits for rule `rfc10024-hybrid-cipher-named`
+      - "Apply remediation: Monitor PQ TLS standards drift"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule rfc10024-hybrid-cipher-named. For each hit, propose a minimal safe
+      change, mention Monitor PQ TLS standards drift, and note test/rollback steps.
+  rsa-classical:
+    summary: Classical RSA key material in repository
+    steps:
+      - Measure modulus size; upgrade below 3072 bits
+      - Prefer PQ or hybrid for new keys
+    agent_prompt: Audit RSA PEM keys in repo; output bit lengths and rotation recommendation.
+  secret-client-secret:
+    summary: "Remediate secret-client-secret (secret): classical_weak, NIST disallowed. Prefer: Remove the hardcoded
+      client_secret and load it from a secret store."
+    steps:
+      - Find all scan hits for rule `secret-client-secret`
+      - "Apply remediation: Remove the hardcoded client_secret and load it from a secret store"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule secret-client-secret. For each hit, propose a minimal safe change,
+      mention Remove the hardcoded client_secret and load it from a secret store, and note test/rollback steps.
+  sp131a-aes-128-legacy:
+    summary: "Remediate sp131a-aes-128-legacy (symmetric): grover_weakened, NIST deprecated. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `sp131a-aes-128-legacy`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp131a-aes-128-legacy. For each hit, propose a minimal safe change,
+      mention AES-256-GCM, and note test/rollback steps.
+  sp131a-des:
+    summary: "Remediate sp131a-des (symmetric): classical_weak, NIST disallowed. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `sp131a-des`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp131a-des. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  sp131a-dh-weak:
+    summary: "Remediate sp131a-dh-weak (asymmetric_kem): shor_broken, NIST disallowed. Prefer: ML-KEM-768."
+    steps:
+      - Find all scan hits for rule `sp131a-dh-weak`
+      - "Apply remediation: ML-KEM-768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule sp131a-dh-weak. For each hit, propose a minimal safe change, mention
+      ML-KEM-768, and note test/rollback steps.
+  sp131a-dsa:
+    summary: "Remediate sp131a-dsa (asymmetric_sig): shor_broken, NIST deprecated. Prefer: ML-DSA-65."
+    steps:
+      - Find all scan hits for rule `sp131a-dsa`
+      - "Apply remediation: ML-DSA-65"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule sp131a-dsa. For each hit, propose a minimal safe change, mention
+      ML-DSA-65, and note test/rollback steps.
+  sp131a-md5:
+    summary: "Remediate sp131a-md5 (hash): classical_weak, NIST disallowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `sp131a-md5`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp131a-md5. For each hit, propose a minimal safe change, mention
+      SHA-384, and note test/rollback steps.
+  sp131a-rsa-weak:
+    summary: "Remediate sp131a-rsa-weak (asymmetric_sig): shor_broken, NIST disallowed. Prefer: RSA 3072+ interim; ML-DSA-65."
+    steps:
+      - Find all scan hits for rule `sp131a-rsa-weak`
+      - "Apply remediation: RSA 3072+ interim, ML-DSA-65"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule sp131a-rsa-weak. For each hit, propose a minimal safe change, mention
+      RSA 3072+ interim, ML-DSA-65, and note test/rollback steps.
+  sp131a-sha1:
+    summary: "Remediate sp131a-sha1 (hash): classical_weak, NIST disallowed. Prefer: SHA-384."
+    steps:
+      - Find all scan hits for rule `sp131a-sha1`
+      - "Apply remediation: SHA-384"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp131a-sha1. For each hit, propose a minimal safe change, mention
+      SHA-384, and note test/rollback steps.
+  sp131a-tdes-3des:
+    summary: "Remediate sp131a-tdes-3des (symmetric): classical_weak, NIST disallowed. Prefer: AES-256-GCM."
+    steps:
+      - Find all scan hits for rule `sp131a-tdes-3des`
+      - "Apply remediation: AES-256-GCM"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp131a-tdes-3des. For each hit, propose a minimal safe change, mention
+      AES-256-GCM, and note test/rollback steps.
+  sp208-classical-firmware-sig:
+    summary: "Remediate sp208-classical-firmware-sig (firmware_sig): shor_broken, NIST transition. Prefer: LMS or XMSS per
+      SP 800-208."
+    steps:
+      - Find all scan hits for rule `sp208-classical-firmware-sig`
+      - "Apply remediation: LMS or XMSS per SP 800-208"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp208-classical-firmware-sig. For each hit, propose a minimal safe
+      change, mention LMS or XMSS per SP 800-208, and note test/rollback steps.
+  sp208-ecdsa-firmware:
+    summary: "Remediate sp208-ecdsa-firmware (firmware_sig): shor_broken, NIST deprecated. Prefer: LMS; XMSS with state
+      management."
+    steps:
+      - Find all scan hits for rule `sp208-ecdsa-firmware`
+      - "Apply remediation: LMS, XMSS with state management"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp208-ecdsa-firmware. For each hit, propose a minimal safe change,
+      mention LMS, XMSS with state management, and note test/rollback steps.
+  sp208-lms-ok:
+    summary: "Remediate sp208-lms-ok (firmware_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `sp208-lms-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp208-lms-ok. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  sp208-xmss-ok:
+    summary: "Remediate sp208-xmss-ok (firmware_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `sp208-xmss-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    agent_prompt: You are remediating PQ policy rule sp208-xmss-ok. For each hit, propose a minimal safe change, mention see
+      policy recommend[], and note test/rollback steps.
+  ssh-probe-inconclusive:
+    summary: SSH KEX probe inconclusive
+    steps:
+      - Verify port 22 reachability
+      - Ensure ssh client installed in scanner environment
+    agent_prompt: Diagnose SSH probe failure and suggest manual ssh -vvv KEX check.
+  tls-classical-kex-cipher:
+    summary: Plan hybrid or PQ TLS key exchange
+    steps:
+      - Enable TLS 1.3 where supported
+      - Pilot RFC 9180 hybrid groups on staging endpoints
+    stacks:
+      nginx: Prefer openssl 3.x build with ML-KEM; test nginx-quic TLS 1.3
+      envoy: "Set tls_params tls_minimum_protocol_version: TLSv1_3 and enable PQ experiments when supported"
+      go: Use crypto/tls with CurvePreferences including X25519; track Go PQ KEM releases
+      java: jdk.tls.namedGroups add ML-KEM when JVM vendor supports it
+    agent_prompt: Propose a staged migration plan from classical ECDHE to hybrid ML-KEM for this service's TLS termination layer.
+  tls-deprecated-protocol:
+    summary: "Remediate tls-deprecated-protocol (tls): classical_weak, NIST disallowed. Prefer: TLS 1.3 minimum; disable
+      SSLv3/TLS1.0/TLS1.1."
+    steps:
+      - Find all scan hits for rule `tls-deprecated-protocol`
+      - "Apply remediation: TLS 1.3 minimum, disable SSLv3/TLS1.0/TLS1.1"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule tls-deprecated-protocol. For each hit, propose a minimal safe change,
+      mention TLS 1.3 minimum, disable SSLv3/TLS1.0/TLS1.1, and note test/rollback steps.
+  tls-hybrid-observed:
+    summary: Hybrid PQ TLS cipher negotiated on endpoint
+    steps:
+      - Record endpoint in PQ TLS inventory
+      - Monitor RFC 10024 draft drift
+    agent_prompt: Document hybrid TLS endpoints and owners; ensure monitoring covers cipher suite changes.
+  tls-min-version-tls12-cap:
+    summary: "Remediate tls-min-version-tls12-cap (tls): classical_weak, NIST transition. Prefer: Prefer TLS 1.3; roadmap
+      PQ/hybrid KEX."
+    steps:
+      - Find all scan hits for rule `tls-min-version-tls12-cap`
+      - "Apply remediation: Prefer TLS 1.3, roadmap PQ/hybrid KEX"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule tls-min-version-tls12-cap. For each hit, propose a minimal safe change,
+      mention Prefer TLS 1.3, roadmap PQ/hybrid KEX, and note test/rollback steps.
+  tls-pq-hybrid-offer-accepted:
+    summary: "Active PQ offer probe: server accepted hybrid KEM"
+    steps:
+      - Keep endpoint on PQ TLS pilot list
+      - Validate clients support hybrid
+    agent_prompt: Confirm hybrid PQ TLS is intentional and list dependent client populations.
+  tls-pq-hybrid-signals-ok:
+    summary: "Remediate tls-pq-hybrid-signals-ok (tls): ok, NIST allowed. Prefer: organizational PQ baseline."
+    steps:
+      - Find all scan hits for rule `tls-pq-hybrid-signals-ok`
+      - "Apply remediation: see policy recommend[]"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      nginx: Review ssl_protocols and ssl_ciphers
+      apache: Review SSLProtocol and SSLCipherSuite
+      envoy: Review transport_socket tls_params
+      caddy: Review tls / protocols blocks
+      alb: Upgrade ELB/CloudFront security policy
+      go: crypto/tls Config MinVersion and CipherSuites
+      java: java.security jdk.tls.* and cipher suites
+    agent_prompt: You are remediating PQ policy rule tls-pq-hybrid-signals-ok. For each hit, propose a minimal safe change,
+      mention see policy recommend[], and note test/rollback steps.
+  tls-pq-offer-handshake-failed:
+    summary: PQ TLS offer handshake failed
+    steps:
+      - Retry probe
+      - Check server PQ TLS support and middleboxes
+    agent_prompt: Diagnose failed PQ TLS handshake after -groups offer; suggest server-side changes.
+  tls-pq-probe-inconclusive:
+    summary: PQ TLS offer probe inconclusive
+    steps:
+      - Retry with openssl s_client from CI
+      - Capture PCAP if allowed
+    agent_prompt: Explain inconclusive PQ TLS probe and give retest commands.
+  tls-x509-classical-key:
+    summary: Classical X.509 public key in PEM or probe
+    steps:
+      - Parse bit size and curve
+      - Align with PP-26 tier guidance
+    agent_prompt: Summarize each classical cert by algorithm, expiry, and recommended PQ migration path.
+  x25519-x448-classical-kex:
+    summary: "Remediate x25519-x448-classical-kex (asymmetric_kem): shor_broken, NIST transition. Prefer: X25519MLKEM768;
+      ML-KEM-768."
+    steps:
+      - Find all scan hits for rule `x25519-x448-classical-kex`
+      - "Apply remediation: X25519MLKEM768, ML-KEM-768"
+      - Re-run yang-pqc scan and confirm finding count drops
+    stacks:
+      java: KeyStore / jdk.tls and certificate tooling
+      alb: ACM certificate reissue
+      go: crypto/x509 and cert management
+    agent_prompt: You are remediating PQ policy rule x25519-x448-classical-kex. For each hit, propose a minimal safe change,
+      mention X25519MLKEM768, ML-KEM-768, and note test/rollback steps.

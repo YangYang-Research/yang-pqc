@@ -4,41 +4,12 @@ import { openFinding } from "../finding.js";
 import { findingFingerprint, findingId } from "../fingerprint.js";
 import { buildPatternIndex, rulesMatchingLine } from "./pattern-index.js";
 import { internString } from "./intern.js";
+import { parseTlsScanUrl, type ParsedTlsTarget } from "./tls-target.js";
+import { probeImapStartTls, probePostgresStartTls, probeSmtpStartTls } from "./starttls.js";
+import { readTlsProbeFromSocket, TLS_PROBE_TIMEOUT_MS } from "./tls-socket.js";
 
-const TLS_PROBE_TIMEOUT_MS = 20_000;
-
-export interface ParsedTlsTarget {
-  host: string;
-  port: number;
-  sni: string;
-  /** Canonical location path for findings */
-  display: string;
-}
-
-export function parseTlsScanUrl(input: string): ParsedTlsTarget {
-  const trimmed = input.trim();
-  if (!trimmed) throw new Error("Empty URL");
-  const href = /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(trimmed) ? trimmed : `https://${trimmed}`;
-  let u: URL;
-  try {
-    u = new URL(href);
-  } catch {
-    throw new Error(`Invalid URL: ${input}`);
-  }
-  if (u.protocol !== "https:" && u.protocol !== "http:") {
-    throw new Error(`URL must be http(s): ${input}`);
-  }
-  const host = u.hostname;
-  if (!host) throw new Error(`URL missing host: ${input}`);
-  const port = u.port ? Number(u.port) : u.protocol === "http:" ? 80 : 443;
-  if (!Number.isFinite(port) || port < 1 || port > 65535) {
-    throw new Error(`Invalid port in URL: ${input}`);
-  }
-  const display = u.protocol === "https:" && !u.port
-    ? `https://${host}${u.pathname === "/" ? "" : u.pathname}`
-    : `${u.protocol}//${host}:${port}${u.pathname === "/" ? "" : u.pathname}`;
-  return { host, port, sni: host, display };
-}
+export type { ParsedTlsTarget } from "./tls-target.js";
+export { parseTlsScanUrl } from "./tls-target.js";
 
 export interface TlsProbeResult {
   protocol: string;
@@ -48,7 +19,16 @@ export interface TlsProbeResult {
   certBits?: number;
 }
 
-export function probeTlsEndpoint(target: ParsedTlsTarget): Promise<TlsProbeResult> {
+export async function probeTlsEndpoint(target: ParsedTlsTarget): Promise<TlsProbeResult> {
+  if (target.mode === "starttls-smtp") {
+    return probeSmtpStartTls(target.host, target.port);
+  }
+  if (target.mode === "starttls-imap") {
+    return probeImapStartTls(target.host, target.port);
+  }
+  if (target.mode === "starttls-postgres") {
+    return probePostgresStartTls(target.host, target.port);
+  }
   return new Promise((resolve, reject) => {
     const socket = connect({
       host: target.host,
@@ -69,20 +49,8 @@ export function probeTlsEndpoint(target: ParsedTlsTarget): Promise<TlsProbeResul
     socket.once("secureConnect", () => {
       clearTimeout(timer);
       try {
-        const cipherObj = socket.getCipher();
-        const protocol = socket.getProtocol() ?? "";
-        const cipher = cipherObj?.standardName || cipherObj?.name || "";
-        const cert = socket.getPeerX509Certificate();
+        resolve(readTlsProbeFromSocket(socket));
         socket.end();
-        let certKeyType = "";
-        let certBits: number | undefined;
-        let certSubject = "";
-        if (cert) {
-          certSubject = cert.subject;
-          certKeyType = cert.publicKey.asymmetricKeyType ?? "";
-          certBits = cert.publicKey.asymmetricKeyDetails?.modulusLength;
-        }
-        resolve({ protocol, cipher, certSubject, certKeyType, certBits });
       } catch (err) {
         socket.destroy();
         fail(err instanceof Error ? err : new Error(String(err)));
@@ -191,41 +159,120 @@ export function findingsFromTlsProbe(
           recommended: rule.recommend,
           priority: rule.priority,
           severity: rule.severity,
-          notes: "live TLS probe",
+          notes: "live TLS probe (negotiated)",
           fingerprint: fp,
         }),
       );
     }
   }
+  const hybridRe = /MLKEM|KYBER|X25519MLKEM|P256MLKEM|TLS_CHACHA20_POLY1305_SHA256.*MLKEM/i;
+  if (hybridRe.test(probe.cipher)) {
+    const path = internString(display);
+    const ruleId = internString("tls-hybrid-observed");
+    const fp = findingFingerprint({
+      rule_id: ruleId,
+      source: "cert",
+      location: { path, line: null },
+      match: probe.cipher,
+    });
+    out.push(
+      openFinding({
+        id: findingId(fp),
+        source: "cert",
+        rule_id: ruleId,
+        algorithm: internString(probe.cipher.slice(0, 80)),
+        role: internString("tls"),
+        location: { path, line: null, snippet: `cipher: ${probe.cipher}` },
+        post_quantum_impact: "ok",
+        nist_status: "allowed",
+        policy_violations: ["rfc10024.hybrid_observed"],
+        recommended: ["Track hybrid TLS rollout"],
+        priority: "P3",
+        severity: "low",
+        notes: "PQC/hybrid TLS cipher negotiated",
+        fingerprint: fp,
+      }),
+    );
+  }
   return out;
 }
 
+export type TlsProbeStatus = "ok" | "inconclusive";
+
 export interface TlsProbeRow {
   display: string;
-  probe: TlsProbeResult;
+  status: TlsProbeStatus;
+  probe?: TlsProbeResult;
+  error?: string;
+}
+
+function inconclusiveTlsFinding(display: string, message: string): CbomFinding {
+  const path = internString(display);
+  const ruleId = internString("tls-probe-inconclusive");
+  const fp = findingFingerprint({
+    rule_id: ruleId,
+    source: "cert",
+    location: { path, line: null },
+    match: message,
+  });
+  return openFinding({
+    id: findingId(fp),
+    source: "cert",
+    rule_id: ruleId,
+    role: internString("tls"),
+    location: { path, line: null, snippet: message.slice(0, 200) },
+    post_quantum_impact: "classical_weak",
+    nist_status: "transition",
+    policy_violations: [],
+    recommended: ["Retry TLS probe", "Check firewall and SNI"],
+    priority: "P2",
+    severity: "medium",
+    notes: `TLS inconclusive: ${message}`,
+    fingerprint: fp,
+  });
 }
 
 export async function probeTlsUrls(urls: string[]): Promise<TlsProbeRow[]> {
   const unique = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
   const rows: TlsProbeRow[] = [];
   for (const raw of unique) {
-    const target = parseTlsScanUrl(raw);
-    const probe = await probeTlsEndpoint(target);
-    rows.push({ display: target.display, probe });
+    let target: ParsedTlsTarget;
+    try {
+      target = parseTlsScanUrl(raw);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      rows.push({ display: raw, status: "inconclusive", error: msg });
+      continue;
+    }
+    try {
+      const probe = await probeTlsEndpoint(target);
+      rows.push({ display: target.display, status: "ok", probe });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      rows.push({ display: target.display, status: "inconclusive", error: msg });
+    }
   }
   return rows;
 }
 
 export function tlsProbeSummary(rows: TlsProbeRow[]): string {
   return rows
-    .map((r) => `${r.probe.protocol || "?"} ${r.probe.cipher || ""}`.trim())
+    .map((r) =>
+      r.status === "ok" && r.probe
+        ? `${r.probe.protocol || "?"} ${r.probe.cipher || ""}`.trim()
+        : `${r.display}: inconclusive`,
+    )
     .join("; ");
 }
 
 export function findingsFromTlsProbes(rows: TlsProbeRow[], rules: PolicyRule[]): CbomFinding[] {
   const findings: CbomFinding[] = [];
   for (const row of rows) {
-    findings.push(...findingsFromTlsProbe(row.display, row.probe, rules));
+    if (row.status === "ok" && row.probe) {
+      findings.push(...findingsFromTlsProbe(row.display, row.probe, rules));
+    } else {
+      findings.push(inconclusiveTlsFinding(row.display, row.error ?? "TLS probe failed"));
+    }
   }
   return findings;
 }

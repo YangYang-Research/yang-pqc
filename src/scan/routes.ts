@@ -34,6 +34,10 @@ const CONFIG_BASENAMES = new Set([
   "nginx.conf",
   "openssl.cnf",
   "haproxy.cfg",
+  "sshd_config",
+  "ssh_config",
+  "httpd.conf",
+  "java.security",
 ]);
 
 const JSON_CONFIG_NAMES = new Set([

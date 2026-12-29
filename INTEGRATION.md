@@ -26,6 +26,16 @@ Cryptography inventory of the checked-out tree. Produces a CBOM report.
 npx --yes @yangyangxresearch/yang-pqc@latest scan -p .
 ```
 
+Gate on taxonomy labels (exit **1** when any production-scope finding matches):
+
+```bash
+npx --yes @yangyangxresearch/yang-pqc@latest scan -p . --fail-on vulnerable,review
+```
+
+Scan target (pick one or combine with `-p` / `-g`): **`-u` / `--url`** (repeatable, mix schemes) — **TLS + JWKS** for `https://` / `http://`, STARTTLS for `smtp://` / `imap://` / `postgresql://`, **SSH KEX** for `ssh://host[:port]`, **PQ TLS offer** when OpenSSL supports it; or **`--tls-log <file>`** alone for offline OpenSSL-style session logs (cipher/curve/protocol). Extra IdP: `-u https://idp…`. Repo walk: `sshd_config` / `ssh_config` and file-first **nginx, Apache, Envoy, Caddy, Java** TLS directives. Path scope overrides: `.yang-pqc.json` and `--exclude-scope test,vendored`.
+
+CBOM JSON includes `pqc_label`, `source_scope`, `compliance_tier`, `compliance_posture` (`exposed` | `interim` | `cnsa_2_ready` | `pq_native`), `key_profile`, `playbook` (with `stacks` + `agent_prompt`), `summary.key_assets`, and `summary.quantum_readiness_score`. Use `--fail-on exposed` for PP-26-style gates. **`--audit-local-keys` alone** runs a `~/.ssh` audit (no `-p` required); combine with `-p`/`-u` when you want repo or remote targets in the same CBOM. CycloneDX export uses spec **1.7**.
+
 ### 2.2 Verify
 
 Rescan the tree and compare findings to a committed baseline file. The baseline selects the policy pack.
@@ -84,6 +94,8 @@ Run `verify` in pipelines (see [4.2 Verify](#42-verify)). When crypto changes af
 
 ### 4.1 Scan
 
+This repository ships a reference workflow: [`.github/workflows/yang-pqc-sarif.yml`](.github/workflows/yang-pqc-sarif.yml) (`npx @yangyangxresearch/yang-pqc`, `scan -f sarif`, `upload-sarif`).
+
 Each `scan` run supports one `-f` format. Use two steps when you want both outputs.
 
 | Output | Upload action | Purpose |
@@ -92,7 +104,7 @@ Each `scan` run supports one `-f` format. Use two steps when you want both outpu
 | **SARIF** | `github/codeql-action/upload-sarif` | Code scanning alerts (requires GitHub code scanning / GHAS where applicable) |
 
 ```yaml
-name: yang-pqc-scan
+name: yang-pqc
 
 on:
   pull_request:
@@ -102,7 +114,7 @@ on:
     - cron: "0 6 * * 1"
 
 jobs:
-  pqc-scan:
+  yang-pqc:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

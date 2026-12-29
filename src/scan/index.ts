@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { loadPolicyPack, loadRulePackOwners } from "../policy/load.js";
 import { dedupeFindings, mergeCrossPolicyFindings } from "./merge-findings.js";
 import { packageRoot } from "../paths.js";
-import type { CbomFinding, ScanOptions, ScanReporter, ScanResult, ScanSummary } from "../types.js";
+import type { CbomFinding, ScanOptions, ScanReporter, ScanResult } from "../types.js";
 import { scanWithRipgrep } from "./ripgrep.js";
 import { scanDependencies } from "./deps.js";
 import { scanConfigFiles } from "./config.js";
@@ -22,6 +22,16 @@ import {
   tlsProbeSummary,
 } from "./tls-url.js";
 import { materializeGitScanRoot } from "./git-clone.js";
+import { loadYangPqcScanConfig } from "./scan-config.js";
+import { enrichFindings, buildScanSummary } from "./enrich-findings.js";
+import { findingsFromTlsLogFile } from "./tls-log.js";
+import { scanJwksUrls } from "./jwks-probe.js";
+import { scanSshUrls } from "./ssh-probe.js";
+import { scanSshDaemonConfigs } from "./sshd-config.js";
+import { scanInfraServerConfigs } from "./infra/scan.js";
+import { findingsFromTlsPqOffers } from "./tls-pq-offer.js";
+import { scanLocalSshKeys } from "./local-ssh-keys.js";
+import { resolveJwksUrls } from "./remote-urls.js";
 
 function toolVersion(): string {
   try {
@@ -32,18 +42,6 @@ function toolVersion(): string {
   } catch {
     return "0.0.0";
   }
-}
-
-function summarize(findings: CbomFinding[]): ScanSummary {
-  const by_priority = { P1: 0, P2: 0, P3: 0 };
-  const by_source = { code: 0, dependency: 0, config: 0, cert: 0 };
-  let shor_broken = 0;
-  for (const f of findings) {
-    by_priority[f.priority]++;
-    by_source[f.source]++;
-    if (f.post_quantum_impact === "shor_broken") shor_broken++;
-  }
-  return { total: findings.length, by_priority, by_source, shor_broken };
 }
 
 function scanErrorMessage(err: unknown): string {
@@ -94,6 +92,8 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     r?.setScanRoot?.(root);
   }
 
+  const pqcConfig = loadYangPqcScanConfig(root);
+
   if (scanFs) {
     const inventory = await withScanPhase(
       r,
@@ -120,6 +120,22 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       (hits) => ({ count: hits.length }),
     );
     findings.push(...cfg);
+
+    const sshCfg = await withScanPhase(
+      r,
+      "ssh-config",
+      () => scanSshDaemonConfigs(inventory, rules, store, onPath),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...sshCfg);
+
+    const infraCfg = await withScanPhase(
+      r,
+      "infra-config",
+      () => scanInfraServerConfigs(inventory, rules, store, onPath),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...infraCfg);
 
     const rgCodePaths = new Set(rg.map((f) => f.location.path));
     const ast = await withScanPhase(
@@ -156,6 +172,16 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     findings.push(...deps);
   }
 
+  if (opts.auditLocalKeys) {
+    const localKeys = await withScanPhase(
+      r,
+      "local-ssh-keys",
+      async () => scanLocalSshKeys(packId),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...localKeys);
+  }
+
   if (opts.tlsUrls?.length) {
     const probed = await withScanPhase(
       r,
@@ -179,15 +205,65 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
       (hits) => ({ count: hits.length }),
     );
     findings.push(...tls);
+
+    const pqTls = await withScanPhase(
+      r,
+      "tls-pq-offer",
+      () => findingsFromTlsPqOffers(opts.tlsUrls!),
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...pqTls);
+  }
+
+  if (opts.tlsLogPath) {
+    const tlsLog = await withScanPhase(
+      r,
+      "tls-log",
+      async () => findingsFromTlsLogFile(resolve(opts.tlsLogPath!), rules),
+      (hits) => ({ count: hits.length, detail: opts.tlsLogPath }),
+    );
+    findings.push(...tlsLog);
+  }
+
+  const jwksTargets = resolveJwksUrls(opts.tlsUrls);
+  if (jwksTargets.length) {
+    const jwks = await withScanPhase(
+      r,
+      "jwks",
+      () => scanJwksUrls(jwksTargets, rules),
+      (hits) => ({ count: hits.length, detail: jwksTargets.join("; ") }),
+    );
+    findings.push(...jwks);
+  }
+
+  if (opts.sshUrls?.length) {
+    const ssh = await withScanPhase(
+      r,
+      "ssh-connecting",
+      () => scanSshUrls(opts.sshUrls!, rules),
+      (hits) => ({ count: hits.length }),
+    );
+    await withScanPhase(
+      r,
+      "ssh-connected",
+      async () => ssh,
+      (hits) => ({ count: hits.length }),
+    );
+    findings.push(...ssh);
   }
 
   const merged = await withScanPhase(
     r,
     "post-process",
-    async () =>
-      dedupeFindings(mergeCrossPolicyFindings(findings, rulePackOwners)).filter(
+    async () => {
+      const deduped = dedupeFindings(mergeCrossPolicyFindings(findings, rulePackOwners)).filter(
         (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
-      ),
+      );
+      return enrichFindings(deduped, {
+        config: pqcConfig,
+        excludeScopes: opts.excludeScopes,
+      });
+    },
     (finalFindings) => ({
       count: finalFindings.length,
       detail: `raw ${findings.length}`,
@@ -201,7 +277,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     duration_ms: Date.now() - scanStartedAt,
     root,
     policy_pack: packId,
-    summary: summarize(merged),
+    summary: buildScanSummary(merged),
     findings: merged,
   };
 }

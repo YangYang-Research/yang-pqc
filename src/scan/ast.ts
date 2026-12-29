@@ -12,6 +12,7 @@ import {
   jvmFileNeedsAstPass,
   scanJvmCryptoGetInstanceCalls,
 } from "./ast-jvm-crypto.js";
+import { fileNeedsDynamicAstPass, scanDynamicCryptoCalls } from "./ast-dynamic-crypto.js";
 import { buildPatternIndex, rulesMatchingLine, textMatchesPrefilter } from "./pattern-index.js";
 import { internString } from "./intern.js";
 import { isAllowlistedMatch } from "./allowlist-context.js";
@@ -253,6 +254,17 @@ export async function scanAstJobs(
       if (isJvmSourceGrammar(job.grammarId)) {
         findings.push(...scanJvmCryptoGetInstanceCalls(tree.rootNode, absRoot, job.absFile, job.lineOffset));
       }
+      if (fileNeedsDynamicAstPass(job.text, job.grammarId)) {
+        findings.push(
+          ...scanDynamicCryptoCalls(
+            tree.rootNode,
+            absRoot,
+            job.absFile,
+            job.lineOffset,
+            job.grammarId,
+          ),
+        );
+      }
       tree.delete();
     } catch {
       continue;
@@ -329,7 +341,14 @@ export async function scanAst(
     if (!read.ok) continue;
     const rel = relative(scanRoot, absFile).replaceAll("\\", "/");
     const grammarId = grammarIdForFileName(name);
-    if (rgPaths && !rgPaths.has(rel) && !jvmFileNeedsAstPass(read.text, grammarId)) continue;
+    if (
+      rgPaths &&
+      !rgPaths.has(rel) &&
+      !jvmFileNeedsAstPass(read.text, grammarId) &&
+      !fileNeedsDynamicAstPass(read.text, grammarId)
+    ) {
+      continue;
+    }
     if (prefilterLiterals && !textMatchesPrefilter(read.text, prefilterLiterals)) continue;
     jobs.push(...jobsForFile(absFile, read.text));
   }

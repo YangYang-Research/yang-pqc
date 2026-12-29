@@ -25,6 +25,6 @@ test("bundled policy.manifest matches policy tree", () => {
 test("policyPackCount counts packs only", () => {
   const policyRoot = join(packageRoot(), "policy");
   const built = buildPolicyManifest(policyRoot);
-  assert.equal(policyPackCount(built), 13);
+  assert.equal(policyPackCount(built), 17);
   assert.ok(built.files.length > policyPackCount(built));
 });

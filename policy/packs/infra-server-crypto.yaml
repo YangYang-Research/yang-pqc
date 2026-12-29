@@ -1,0 +1,103 @@
+id: infra-server-crypto
+version: 1
+rules:
+  - id: infra-nginx-tls10
+    category: tls
+    patterns:
+      - "ssl_protocols[^\\n]*TLSv1\\.0"
+      - "ssl_protocols[^\\n]*TLSv1\\.1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [nginx: TLSv1.2 TLSv1.3 only]
+    priority: P1
+    severity: high
+    policy_violations: [infra.nginx.tls_min]
+  - id: infra-ssh-kex-sha1
+    category: ssh
+    patterns:
+      - "diffie-hellman-group1-sha1"
+      - "diffie-hellman-group14-sha1"
+      - "KexAlgorithms[^\\n]*sha1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [curve25519-sha256, sntrup761x25519-sha512]
+    priority: P1
+    severity: high
+    policy_violations: [infra.ssh.weak_kex]
+  - id: infra-ssh-kex-nistp256
+    category: ssh
+    patterns:
+      - "ecdh-sha2-nistp256"
+      - "ecdsa-sha2-nistp256"
+    post_quantum: shor_broken
+    nist_status: transition
+    recommend: [curve25519-sha256, mlkem768x25519-sha256]
+    priority: P2
+    severity: medium
+    policy_violations: [infra.ssh.classical_kex]
+  - id: infra-ssh-pq-kex
+    category: ssh
+    patterns:
+      - "mlkem768x25519"
+      - "sntrup761x25519"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P3
+    severity: low
+    policy_violations: [infra.ssh.pq_kex_observed]
+  - id: infra-haproxy-sslv3
+    category: tls
+    patterns:
+      - "ssl-min-ver\\s+SSLv3"
+      - "no-tlsv10"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [HAProxy: ssl-min-ver TLSv1.2]
+    priority: P1
+    severity: high
+    policy_violations: [infra.haproxy.tls_min]
+  - id: infra-apache-sslv3
+    category: tls
+    patterns:
+      - "SSLProtocol[^\\n]*SSLv3"
+      - "SSLProtocol[^\\n]*TLSv1\\.0"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [Apache: SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1]
+    priority: P1
+    severity: high
+    policy_violations: [infra.apache.tls_min]
+  - id: infra-envoy-tls10
+    category: tls
+    patterns:
+      - "min_protocol_version:\\s*TLSv1_0"
+      - "tls_minimum_protocol_version:\\s*TLSv1_0"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [Envoy: TLSv1_2 minimum]
+    priority: P1
+    severity: high
+    policy_violations: [infra.envoy.tls_min]
+  - id: infra-caddy-tls10
+    category: tls
+    patterns:
+      - "protocols\\s+tls1\\.0"
+      - "protocols\\s+tls1\\.1"
+    post_quantum: classical_weak
+    nist_status: disallowed
+    recommend: [Caddy: tls1.2 tls1.3]
+    priority: P1
+    severity: high
+    policy_violations: [infra.caddy.tls_min]
+  - id: infra-java-tls-weak
+    category: tls
+    patterns:
+      - "jdk\\.tls\\.disabledAlgorithms.*TLSv1,"
+      - "jdk\\.tls\\.legacyAlgorithms"
+    post_quantum: classical_weak
+    nist_status: transition
+    recommend: [Java 17+ default TLSv1.2+, enable ML-KEM when available]
+    priority: P2
+    severity: medium
+    policy_violations: [infra.java.tls_config]
