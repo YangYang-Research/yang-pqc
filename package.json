@@ -23,7 +23,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && cp src/web/schema.sql dist/web/ && chmod +x bin/*.js && npm run build:web-ui",
     "build:web-ui": "npm ci --prefix web-ui && npm run build --prefix web-ui",
-    "web:debug": "node bin/yang-pqc.js web --debug",
+    "web:debug": "node --disable-warning=ExperimentalWarning bin/yang-pqc.js web --debug",
     "test": "node --import tsx --test test/**/*.test.ts",
     "policy:manifest": "npm run build && node scripts/generate-policy-manifest.mjs",
     "playbook:sync": "npm run build && node --import tsx scripts/sync-playbook.ts",
