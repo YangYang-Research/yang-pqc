@@ -2,10 +2,12 @@
 
 How to run `scan` and `verify` in pipelines, maintain a committed CBOM baseline, check JSON output in job steps, and example **GitHub Actions** and **Jenkins** configurations.
 
+Full CLI flags and the local web dashboard are documented in [USAGE.md](USAGE.md).
+
 ## 1. Requirements
 
 - Node.js 20+
-- CLI via npm: `npx --yes @yangyangxresearch/yang-pqc@latest` (no `npm install` in the app repo required)
+- CLI via npm: `npx --yes @yangyangxresearch/yang-pqc@latest` (no `npm install` in the app repo required; the published package ships prebuilt `dist/`)
 
 ## 2. Integration patterns
 
@@ -66,9 +68,10 @@ Fresh scans mark findings as **`open`**. The `baseline` command only includes re
 | `resolved` | Yes — expected gone on the next scan |
 | `accepted_risk` | Yes — allowed to remain (optional `status_expires_at`) |
 | `false_positive` | Yes — ignored on verify |
+| `compliant` | Yes — treated as an allowed posture for verify |
 | `open`, `in_progress` | No — skipped |
 
-Update each finding in `.yang-pqc/cbom.json`, or review in **Yang Studio** and export/update the CBOM, before running `baseline`.
+Update each finding in `.yang-pqc/cbom.json`, or review in **Yang Studio** / import the CBOM into **`yang-pqc web`** (see [USAGE.md § web](USAGE.md#web)), before running `baseline`.
 
 ### 3.3 Build the baseline file
 
@@ -94,7 +97,7 @@ Run `verify` in pipelines (see [4.2 Verify](#42-verify)). When crypto changes af
 
 ### 4.1 Scan
 
-This repository ships a reference workflow: [`.github/workflows/yang-pqc-sarif.yml`](.github/workflows/yang-pqc-sarif.yml) (`npx @yangyangxresearch/yang-pqc`, `scan -f sarif`, `upload-sarif`).
+This repository ships a reference workflow: [`.github/workflows/yang-pqc-sarif.yml`](.github/workflows/yang-pqc-sarif.yml) (pins the repo `package.json` version, `scan -f sarif` with `--exclude-scope test,vendored`, `upload-sarif`).
 
 Each `scan` run supports one `-f` format. Use two steps when you want both outputs.
 
@@ -286,7 +289,7 @@ Limit depth on huge trees: `--max-depth 15` (default 10, max 20).
 
 The npm package ships bundled policy under `policy/`. CI does **not** need `yang-pqc policy --update` for each build.
 
-Optionally refresh policy on maintainer workstations:
+Optionally refresh policy on maintainer workstations (sync from `policy.manifest` on `github.com/YangYang-Research/yang-pqc`, `main`):
 
 ```bash
 yang-pqc policy --update
@@ -327,4 +330,5 @@ Verify JSON path: `-o` flag, or default under `yang-pqc-workspace/verify/` when 
 ## 10. Related docs
 
 - [README.md](README.md) — product overview and policy table  
+- [USAGE.md](USAGE.md) — CLI and `yang-pqc web` reference  
 - [CONTRIBUTING.md](CONTRIBUTING.md) — developing Yang PQC itself  

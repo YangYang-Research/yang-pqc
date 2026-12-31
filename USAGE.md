@@ -51,7 +51,7 @@ yang-pqc scan --audit-local-keys
 | `--policy <pack>` | User default from `yang-pqc policy --set-policy`, else bundled default. |
 | `--max-depth <n>` | Walk depth `1–20` (default **10**). Required internally; invalid value → usage. |
 | `-e`, `--exclude <glob>` | Extra path excludes (repeatable; commas ok). |
-| `--exclude-scope <s>` | Drop findings from summary/output: `source`, `test`, `vendored`, `dependency`. |
+| `--exclude-scope <s>` | Drop findings from summary/output: `source`, `test`, `vendored`, `dependency` (repeatable). |
 | `--fail-on <gate>` | Exit **1** if any production-scope finding matches. Repeat or comma-separate. Gates: PQC labels (`vulnerable`, `review`, `pqc_ready`, `unresolved`, `inconclusive`) or postures (`exposed`, `interim`, `cnsa_2_ready`, `pq_native`). |
 | `-f`, `--format <fmt>` | `json` (native CBOM), `md`, `cyclonedx` (1.7), `sarif`. |
 | `-o`, `--output <file>` | Write export (**must** pair with `-f`). Extension must match format. |
@@ -108,7 +108,7 @@ Build a baseline JSON from a reviewed **native CBOM** report (`-f json`).
 |------|---------|
 | `-i`, `--input <file>` | CBOM JSON where findings have workflow status set. |
 
-Only findings with status **`resolved`**, **`accepted_risk`**, or **`false_positive`** are included (`open` / `in_progress` are skipped). For `accepted_risk`, optional `status_expires_at` is stored.
+Only findings with status **`resolved`**, **`accepted_risk`**, **`false_positive`**, or **`compliant`** are included (`open` / `in_progress` are skipped). For `accepted_risk`, optional `status_expires_at` is stored.
 
 ### Options
 
@@ -136,7 +136,7 @@ Inspect and configure policy packs under `policy/packs/`.
 | `--list` | Table of pack ids, versions, rule counts, default marker. |
 | `--show <pack>` | Rules table for one pack. |
 | `--set-policy [pack]` | Persist default pack for scans without `--policy`. No arg → interactive menu (TTY). |
-| `--update` | Download/sync bundled policy from upstream manifest (see CLI message for repo/branch). |
+| `--update` | Sync policy from `policy.manifest` on `github.com/YangYang-Research/yang-pqc` (`main`; commit-pinned raw URLs). |
 | `--json` | Machine-readable output for list/show/set/update. |
 | `-h`, `--help` | Policy usage. |
 
@@ -169,7 +169,7 @@ Install or upgrade the global/latest npm package (wrapper around npm).
 
 ```bash
 yang-pqc update
-yang-pqc update --tag 0.1.6 --yes
+yang-pqc update --tag 0.1.7 --yes
 ```
 
 ---
@@ -186,24 +186,37 @@ Prints package version.
 
 ## `web`
 
-Local dashboard to browse and import CBOM scan JSON (SQLite in the workspace).
+Local dashboard for CBOM scan reports (SQLite under `yang-pqc-workspace/web/`).
 
 ```bash
-yang-pqc web                 # listen on 127.0.0.1:9000
+yang-pqc web
 yang-pqc web --port 8080
-yang-pqc web --reset         # delete web SQLite file then start (full wipe)
-yang-pqc web --clear-data    # remove projects/scans only; keep users, sessions, API keys
+yang-pqc web --debug
+yang-pqc web --reset
+yang-pqc web --clear-data
 ```
 
-| Item | Default |
+### Options
+
+| Flag | Purpose |
 |------|---------|
-| Port | `9000` (`--port`) |
-| Login | `admin` / `1` |
+| `--port <n>` | HTTP listen port (default **9000**). |
+| `--debug` | **Git checkout / local dev only** (not in published npm): rebuild/watch `web-ui`, log API requests to stderr. On npm installs use plain `web` — UI is prebuilt in `dist/web-ui/`. |
+| `--reset` | Delete the web SQLite file before start (users, sessions, API keys, projects, scans). |
+| `--clear-data` | Remove projects and scans only; keep users, sessions, and API keys. |
+| `-h`, `--help` | Match `yang-pqc web -h`. |
+
+### Defaults
+
+| Item | Value |
+|------|--------|
+| URL | `http://127.0.0.1:9000` |
 | Database | `yang-pqc-workspace/web/yang-pqc-web.db` |
+| First login | `admin` / `1` (must change password on first sign-in) |
 
-**UI:** create **projects**, pick active project in the header for import, list scans, create workspace **API keys** (send `projectId` on each API import).
+### API import
 
-**API import** (Bearer API key from the dashboard):
+Create an API key in the dashboard, then:
 
 ```bash
 curl -sS -X POST "http://127.0.0.1:9000/api/v1/import" \
@@ -212,9 +225,13 @@ curl -sS -X POST "http://127.0.0.1:9000/api/v1/import" \
   -F "file=@yang-pqc-workspace/cbom/ypqc-cbom-example.json;type=application/json"
 ```
 
-Form fields: `projectId` (or `project_id`) and `file` (scan JSON, `schema_version: 2`, same as `yang-pqc scan` output). For a new version in an existing scan series, also send `newVersionOfScan` (scan id from that series).
+Multipart fields: `projectId` (or `project_id`) and `file` (native scan JSON, `schema_version: 2`). To add a version to an existing scan series, also send `newVersionOfScan` (scan id from that series).
 
-Build note: `npm run build` bundles the dashboard into `dist/web-ui/`. UI uses [shadcn/ui](https://ui.shadcn.com/docs/installation) (`web-ui/components.json`); run `npm ci --prefix web-ui` before build.
+### Dashboard build
+
+**Published npm:** `dist/web-ui/` is bundled at publish time — run `yang-pqc web` only; do not use `--debug`.
+
+**Git clone:** run `npm run build` once, or `npm run web:debug` / `yang-pqc web --debug` while editing `web-ui/`. UI stack: [shadcn/ui](https://ui.shadcn.com/docs/installation) (`web-ui/components.json`).
 
 ---
 
@@ -247,7 +264,7 @@ verify    scan + compare to baseline
 baseline  CBOM → baseline slots
 policy    list | show | set-default | update
 diff      two CBOM JSONs
-web       local CBOM dashboard (SQLite)
+web       local CBOM dashboard (SQLite; --debug git dev only)
 update    npm upgrade CLI
 version   print version
 ```

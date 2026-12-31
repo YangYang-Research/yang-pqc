@@ -18,6 +18,7 @@ Shipping crypto is easy to scatter and hard to audit. Yang PQC turns a repositor
 | **Standards** | Pluggable policy packs (NIST, CNSA, PCI-style rules, Yang compliance baseline, and more) |
 | **Artifacts** | JSON CBOM (default save), Markdown, **CycloneDX 1.7**, SARIF 2.1 |
 | **Workflow** | Local path, Git remote, or **live probes** on `-u` — baseline `verify`, `--fail-on` gates |
+| **Dashboard** | **`yang-pqc web`** — browse scans, import CBOM JSON, policy packs, projects, API keys, and local users (SQLite workspace DB) |
 
 ## Get started
 
@@ -38,11 +39,18 @@ npx yang-pqc scan --audit-local-keys          # ~/.ssh only
 npx yang-pqc scan --tls-log ./tls-session.log # offline OpenSSL-style log
 npx yang-pqc scan -p . --fail-on exposed
 npx yang-pqc scan -p . -f cyclonedx -o bom.json
+npx yang-pqc web
 ```
 
-Auto-save (no `-f`): native CBOM JSON under `yang-pqc-workspace/cbom/`. Path scope overrides: **`.yang-pqc.json`** + `--exclude-scope`.
-
 **CLI reference:** [USAGE.md](USAGE.md) (every command). **CI / baseline:** [INTEGRATION.md](INTEGRATION.md).
+
+## Web dashboard
+
+```bash
+npx yang-pqc web                 # http://127.0.0.1:9000 (default)
+npx yang-pqc web --port 8080
+npx yang-pqc web --debug         # git checkout only: watch/rebuild web-ui (omitted from npm tarball)
+```
 
 ## Policy
 
@@ -50,8 +58,8 @@ Aligned rule sets for NIST, CNSA, PCI, EU, and Yang compliance — so the same i
 
 | Policy | Rules | Description |
 |--------|------:|-------------|
-| `yyng-default` | 117 | Full merge of every pack below (`yyng-pqc-compliance` first, then A→Z) |
-| `yyng-pqc-compliance` | 39 | Yang product baseline — JWT, TLS, PEM, and PQC markers |
+| `yyng-default` | 113 | Full merge of every pack below (`yyng-pqc-compliance` first, then A→Z) |
+| `yyng-pqc-compliance` | 28 | Yang product baseline — JWT, TLS, PEM, and PQC markers |
 | `nist-ir8547` | 2 | Light NIST IR 8547 transition overlay |
 | `nist-ir8547-full` | 7 | Broader NIST IR 8547 — public key, TLS, and hash posture |
 | `nsa-2026-urgent` | 2 | NSA urgent guidance on classical curves and EdDSA |
@@ -66,7 +74,7 @@ Aligned rule sets for NIST, CNSA, PCI, EU, and Yang compliance — so the same i
 | `mozilla-intermediate-tls` | 4 | Mozilla Intermediate TLS configuration hygiene |
 | `infra-server-crypto` | 9 | nginx/Apache/Envoy/Caddy/Java TLS and OpenSSH directives |
 | `yyng-lib-crypto` | 9 | OpenSSL, rustls, noble-pqc, liboqs, Go TLS, BoringSSL/AWS-LC, Python cryptography |
-| `pqc-inventory-positive` | 6 | Informational markers when post-quantum crypto is present |
+| `pqc-inventory-positive` | 13 | Informational markers when post-quantum crypto is present |
 
 ## CI integration
 

@@ -5,7 +5,7 @@ const DEFAULT_PORT = 9000;
 export function webUsage(): void {
   printCliBanner("root");
   console.log(`Usage:
-  yang-pqc web [--port <n>] [--reset | --clear-data]
+  yang-pqc web [--port <n>] [--debug] [--reset | --clear-data]
 
 Local dashboard for CBOM scan reports (SQLite under yang-pqc-workspace/web/).
 
@@ -13,22 +13,8 @@ Options:
   --reset       Delete web SQLite file before start (full wipe: users, sessions, API keys, projects, scans)
   --clear-data  Remove projects and scans only; keeps users, sessions, and API keys (project_id cleared)
   --port <n>   HTTP listen port (default: ${DEFAULT_PORT})
+  --debug       Git checkout only (not published npm): watch/rebuild web-ui, log API requests
   -h, --help   Show this help
-
-Default login: admin / 1
-
-Projects: POST /api/projects (session), GET /api/projects. Each CBOM report belongs to one project.
-
-API import (Bearer API key from the dashboard):
-  POST /api/v1/import
-  Authorization: Bearer ypqc_…
-  Content-Type: multipart/form-data
-  Fields: projectId (or project_id), file (.json scan report)
-
-  Legacy JSON body:
-  POST /api/v1/cbom/import?project_id=<id>
-  Content-Type: application/json
-  Body: yang-pqc scan JSON (schema_version 2)
 `);
 }
 

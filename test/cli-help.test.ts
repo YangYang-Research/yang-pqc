@@ -24,13 +24,11 @@ function run(args: string[]): string {
   return r.stdout;
 }
 
-test("web -h lists port and login", () => {
+test("web -h lists web options", () => {
   const out = run(["web", "-h"]);
   assert.match(out, /--port/);
   assert.match(out, /--reset/);
-  assert.match(out, /admin/);
-  assert.match(out, /api\/v1\/cbom\/import/);
-  assert.doesNotMatch(out, /--debug/);
+  assert.match(out, /--debug/);
 });
 
 test("scan -h lists scan options", () => {
