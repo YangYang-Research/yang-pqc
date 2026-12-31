@@ -27,8 +27,7 @@
     "test": "node --import tsx --test test/**/*.test.ts",
     "policy:manifest": "npm run build && node scripts/generate-policy-manifest.mjs",
     "playbook:sync": "npm run build && node --import tsx scripts/sync-playbook.ts",
-    "prepublishOnly": "npm run build",
-    "prepare": "npm run build"
+    "prepublishOnly": "npm run build"
   },
   "engines": {
     "node": ">=20"
