@@ -97,7 +97,7 @@ Run `verify` in pipelines (see [4.2 Verify](#42-verify)). When crypto changes af
 
 ### 4.1 Scan
 
-This repository ships a reference workflow: [`.github/workflows/yang-pqc-sarif.yml`](.github/workflows/yang-pqc-sarif.yml) (pins the repo `package.json` version, `scan -f sarif` with `--exclude-scope test,vendored`, `upload-sarif`).
+This repository ships a reference workflow: [`.github/workflows/yang-pqc-sarif.yml`](.github/workflows/yang-pqc-sarif.yml) (`npm ci` + build, then `node dist/cli.js scan -f sarif` with `--exclude-scope test,vendored`, `upload-sarif`). Consumer repos should use `npx --yes @yangyangxresearch/yang-pqc@latest` instead.
 
 Each `scan` run supports one `-f` format. Use two steps when you want both outputs.
 

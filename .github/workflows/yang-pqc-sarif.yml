@@ -18,12 +18,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Resolve package version
-        id: pkg
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+      - run: npm run build
       - name: yang-pqc scan (SARIF)
         run: |
-          npx --yes @yangyangxresearch/yang-pqc@${{ steps.pkg.outputs.version }} scan -p . \
+          node dist/cli.js scan -p . \
             --policy yyng-default \
             --exclude-scope test,vendored \
             -f sarif -o yang-pqc.sarif
