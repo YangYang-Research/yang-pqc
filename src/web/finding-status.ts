@@ -10,6 +10,7 @@ export const FINDING_WORKFLOW_STATUSES: readonly FindingWorkflowStatus[] = [
   "resolved",
   "accepted_risk",
   "false_positive",
+  "compliant",
 ];
 
 const SET = new Set<string>(FINDING_WORKFLOW_STATUSES);

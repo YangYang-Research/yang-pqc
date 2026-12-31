@@ -26,6 +26,8 @@ export type CachedMaterialHit = {
   key_profile?: KeyProfile;
 };
 import { internString } from "./intern.js";
+import { formatEmbeddedCertSnippet } from "./cert-snippet.js";
+import { classicalCertRuleIdForKey } from "./cert-rule-route.js";
 import { buildKeyProfile, detectPqAlgorithmInText } from "./key-profile.js";
 import { algorithmLabelForPem, inferKeyProfileFromPem } from "./pem-spki-infer.js";
 import type { KeyProfile } from "../types.js";
@@ -156,17 +158,13 @@ function inspectPemText(text: string, rules: PolicyRule[], hits: CachedMaterialH
           const alg = profile.label;
           const idx = text.indexOf(block);
           const ruleId =
-            key === "rsa" && bits !== undefined && bits <= 2048
-              ? "pp26-rsa-2048"
-              : namedCurve && /256|prime256/.test(namedCurve)
-                ? "pp26-ecdsa-p256"
-                : "tls-x509-classical-key";
+            classicalCertRuleIdForKey(key ?? "", bits, namedCurve) ?? "tls-x509-classical-key";
           pushHit(
             hits,
             {
               line: idx >= 0 ? lineNo(text, idx) : null,
               match: alg,
-              snippet: cert.subject,
+              snippet: formatEmbeddedCertSnippet(cert.subject, alg),
               role: "cert",
               algorithm: alg,
               key_profile: profile,

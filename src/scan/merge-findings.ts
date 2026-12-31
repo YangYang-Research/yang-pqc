@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { CbomFinding, NistStatus, PostQuantumImpact, Priority, Severity } from "../types.js";
 import { findingId } from "../fingerprint.js";
 import { openFinding } from "../finding.js";
+import { isComplianceTrackingFinding } from "./compliance-tracking.js";
 
 const SHA1_RULES = new Set([
   "md5-sha1",
@@ -33,13 +34,14 @@ const CLASSICAL_PK_RULES = new Set([
   "eu-classical-pki",
 ]);
 
-const PRI_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2 };
+const PRI_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2, P4: 3, P5: 4 };
 const SEV_RANK: Record<Severity, number> = {
   critical: 0,
   high: 1,
   medium: 2,
   low: 3,
   info: 4,
+  none: 4,
 };
 const PQ_RANK: Record<PostQuantumImpact, number> = {
   shor_broken: 0,
@@ -73,6 +75,9 @@ function groupKey(f: CbomFinding): string {
     return `dep\0${f.package.ecosystem}\0${f.package.name}\0${f.package.version}\0${f.location.path}`;
   }
   const line = f.location.line ?? 0;
+  if (isComplianceTrackingFinding(f)) {
+    return `track\0${f.source}\0${f.location.path}\0${line}\0${canonicalRuleId(f.rule_id)}`;
+  }
   return `${f.source}\0${f.location.path}\0${line}\0${mergeFamily(f.rule_id)}`;
 }
 
@@ -103,7 +108,7 @@ function mergeScalarFields(group: CbomFinding[]): Pick<
 > {
   let post_quantum_impact: PostQuantumImpact = "ok";
   let nist_status: NistStatus = "allowed";
-  let priority: Priority = "P3";
+  let priority: Priority = "P5";
   let severity: Severity = "info";
   for (const f of group) {
     if (PQ_RANK[f.post_quantum_impact] < PQ_RANK[post_quantum_impact]) {

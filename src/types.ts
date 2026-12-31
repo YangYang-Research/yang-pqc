@@ -1,11 +1,15 @@
+import type { ScanTarget } from "./scan-target.js";
+
+export type { ScanTarget };
+
 /** Post-quantum risk class for a classical primitive (not NIST category). */
 export type PostQuantumImpact = "shor_broken" | "grover_weakened" | "classical_weak" | "ok";
 /** @deprecated Use PostQuantumImpact */
 export type QuantumImpact = PostQuantumImpact;
 export type NistStatus = "allowed" | "deprecated" | "disallowed" | "transition";
 export type FindingSource = "code" | "dependency" | "config" | "cert";
-export type Priority = "P1" | "P2" | "P3";
-export type Severity = "info" | "low" | "medium" | "high" | "critical";
+export type Priority = "P1" | "P2" | "P3" | "P4" | "P5";
+export type Severity = "none" | "info" | "low" | "medium" | "high" | "critical";
 
 /** Workflow label for gates and dashboards (distinct from severity). */
 export type PqcLabel = "vulnerable" | "review" | "pqc_ready" | "unresolved" | "inconclusive";
@@ -58,7 +62,8 @@ export type FindingWorkflowStatus =
   | "in_progress"
   | "resolved"
   | "accepted_risk"
-  | "false_positive";
+  | "false_positive"
+  | "compliant";
 
 export interface PolicyRule {
   id: string;
@@ -144,12 +149,12 @@ export interface ScanSummary {
 }
 
 export interface ScanResult {
-  schema_version: 1;
+  schema_version: 2;
   tool: { name: string; version: string };
   scanned_at: string;
   /** Wall-clock scan duration (discovery through post-process). */
   duration_ms: number;
-  root: string;
+  target: ScanTarget;
   policy_pack: string;
   summary: ScanSummary;
   findings: CbomFinding[];
@@ -171,12 +176,12 @@ export interface VerifyFinding extends CbomFinding {
 
 /** Auto-saved under `yang-pqc-workspace/verify/ypqc-verify-*.json`. */
 export interface VerifyResult {
-  schema_version: 1;
+  schema_version: 2;
   report_kind: "verify";
   tool: { name: string; version: string };
   scanned_at: string;
   duration_ms: number;
-  root: string;
+  target: ScanTarget;
   policy_pack: string;
   baseline_file: string;
   status: "pass" | "fail";
@@ -188,7 +193,10 @@ export interface VerifyResult {
 export interface BaselineSlot {
   path: string;
   fingerprint: string;
-  status: Extract<FindingWorkflowStatus, "resolved" | "accepted_risk" | "false_positive">;
+  status: Extract<
+    FindingWorkflowStatus,
+    "resolved" | "accepted_risk" | "false_positive" | "compliant"
+  >;
   status_expires_at?: string | null;
 }
 
@@ -240,6 +248,8 @@ export interface ScanOptions {
   auditLocalKeys?: boolean;
   /** When false, skip repo discovery and file scanners (URL-only mode). */
   filesystemScan?: boolean;
+  /** Remote probe label for CBOM `target.url` (TLS/JWKS, ssh, tls-log, ~/.ssh). */
+  reportUrl?: string | null;
   /** GitHub/GitLab `-g/--git` source; fetched in Discovery before walk. */
   gitSource?: string;
   reporter?: ScanReporter;

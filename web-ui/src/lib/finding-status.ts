@@ -4,6 +4,7 @@ export const FINDING_WORKFLOW_STATUS_OPTIONS = [
   { value: "resolved", label: "Resolved" },
   { value: "accepted_risk", label: "Accepted risk" },
   { value: "false_positive", label: "False positive" },
+  { value: "compliant", label: "Compliant" },
 ] as const;
 
 export type FindingWorkflowStatusValue =

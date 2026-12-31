@@ -49,7 +49,7 @@ export function listProjects(db: DatabaseSync): ProjectRow[] {
   return db
     .prepare(
       `SELECT p.id, p.name, p.description, p.created_at,
-              (SELECT COUNT(*) FROM ypqc_cbom_reports r WHERE r.project_id = p.id) AS report_count
+              (SELECT COUNT(DISTINCT r.scan_series_id) FROM ypqc_cbom_reports r WHERE r.project_id = p.id) AS report_count
        FROM ypqc_projects p
        ORDER BY p.created_at ASC`,
     )

@@ -1,18 +1,31 @@
 import { projectIdFromRoute } from "@/lib/project-paths";
 
-export type DashboardTab = "dashboard" | "projects" | "import" | "api-keys";
+export type DashboardTab =
+  | "dashboard"
+  | "projects"
+  | "scans"
+  | "policies"
+  | "import"
+  | "users"
+  | "api-keys";
 
 export const DASHBOARD_PATH: Record<DashboardTab, string> = {
   dashboard: "/",
   projects: "/projects",
+  scans: "/scans",
+  policies: "/policies",
   import: "/import",
+  users: "/users",
   "api-keys": "/api-key",
 };
 
 const PATH_TO_TAB: Record<string, DashboardTab> = {
   "/": "dashboard",
   "/projects": "projects",
+  "/scans": "scans",
+  "/policies": "policies",
   "/import": "import",
+  "/users": "users",
   "/api-key": "api-keys",
 };
 

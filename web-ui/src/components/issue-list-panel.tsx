@@ -2,13 +2,23 @@ import { Search } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { FindingStatusSelect } from "@/components/finding-status-select";
 import { FindingToneBadge } from "@/components/finding-tone-badge";
+import { PqcLabelBadge } from "@/components/pqc-label-badge";
+import { findingToneBadgeClass, findingToneBadgeStyle } from "@/lib/finding-tone";
+import { displaySeverity } from "@/lib/severity";
 import {
   PaginatedTableFooter,
   TablePageSizeSelect,
   type TablePageSize,
 } from "@/components/paginated-table-footer";
 import { IssueListBulkBar } from "@/components/issue-list-bulk-bar";
-import type { FindingWorkflowStatusValue } from "@/lib/finding-status";
+import {
+  FilterMultiSelect,
+  filterOptionsForMulti,
+} from "@/components/filter-multi-select";
+import {
+  normalizeFindingStatus,
+  type FindingWorkflowStatusValue,
+} from "@/lib/finding-status";
 import type { IssueListBulkAction } from "@/lib/issue-bulk-action";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -29,6 +39,7 @@ export type IssueListPanelItem = {
   id: string;
   priority: string;
   severity: string;
+  pqcLabel: string;
   location: string;
   algorithm: string;
   violation: string;
@@ -37,23 +48,29 @@ export type IssueListPanelItem = {
 };
 
 export function IssueListPanel({
-  title,
+  title = "Findings",
   items,
   searchPlaceholder = "Search…",
   filterOptions,
   severityFilterOptions,
+  pqcFilterOptions,
+  statusFilterOptions,
   className,
   onStatusChange,
   statusChangeDisabled,
   onBulkAction,
   activeFindingId,
   onFindingClick,
+  showSeveritySummary = true,
 }: {
-  title: string;
+  title?: string;
   items: IssueListPanelItem[];
+  showSeveritySummary?: boolean;
   searchPlaceholder?: string;
   filterOptions?: { value: string; label: string }[];
   severityFilterOptions?: { value: string; label: string }[];
+  pqcFilterOptions?: { value: string; label: string }[];
+  statusFilterOptions?: { value: string; label: string }[];
   className?: string;
   onStatusChange?: (findingId: string, status: FindingWorkflowStatusValue) => void | Promise<void>;
   statusChangeDisabled?: boolean;
@@ -62,8 +79,10 @@ export function IssueListPanel({
   onFindingClick?: (findingId: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("all");
-  const [severityFilter, setSeverityFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState<Set<string>>(() => new Set());
+  const [severityFilter, setSeverityFilter] = useState<Set<string>>(() => new Set());
+  const [pqcFilter, setPqcFilter] = useState<Set<string>>(() => new Set());
+  const [statusFilter, setStatusFilter] = useState<Set<string>>(() => new Set());
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [pageSize, setPageSize] = useState<TablePageSize>(DEFAULT_PAGE_SIZE);
@@ -71,10 +90,24 @@ export function IssueListPanel({
   const visible = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return items.filter((item) => {
-      if (priorityFilter !== "all" && item.priority !== priorityFilter) return false;
+      if (priorityFilter.size > 0 && !priorityFilter.has(item.priority)) return false;
       if (
-        severityFilter !== "all" &&
-        item.severity.toLowerCase() !== severityFilter.toLowerCase()
+        severityFilter.size > 0 &&
+        !severityFilter.has(
+          displaySeverity(item.severity, item.priority),
+        )
+      ) {
+        return false;
+      }
+      if (
+        pqcFilter.size > 0 &&
+        !pqcFilter.has(item.pqcLabel.trim().toLowerCase())
+      ) {
+        return false;
+      }
+      if (
+        statusFilter.size > 0 &&
+        !statusFilter.has(normalizeFindingStatus(item.status))
       ) {
         return false;
       }
@@ -82,6 +115,7 @@ export function IssueListPanel({
       return [
         item.priority,
         item.severity,
+        item.pqcLabel,
         item.location,
         item.algorithm,
         item.violation,
@@ -92,7 +126,7 @@ export function IssueListPanel({
         .toLowerCase()
         .includes(normalized);
     });
-  }, [items, query, priorityFilter, severityFilter]);
+  }, [items, query, priorityFilter, severityFilter, pqcFilter, statusFilter]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, pageCount);
@@ -102,7 +136,7 @@ export function IssueListPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [query, priorityFilter, severityFilter, items, pageSize]);
+  }, [query, priorityFilter, severityFilter, pqcFilter, statusFilter, items, pageSize]);
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -146,52 +180,73 @@ export function IssueListPanel({
     setSelected(new Set());
   };
 
-  const priorityChips = filterOptions ?? [{ value: "all", label: "All" }];
-  const severityChips = severityFilterOptions ?? [{ value: "all", label: "All" }];
-  const showFilterBar = priorityChips.length > 1 || severityChips.length > 1;
+  const severityCounts = useMemo(() => {
+    const order = ["critical", "high", "medium", "low", "note", "info"];
+    const counts = new Map<string, number>();
+    for (const item of items) {
+      const key = displaySeverity(item.severity, item.priority);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const ranked = order.filter((s) => counts.has(s));
+    for (const key of counts.keys()) {
+      if (!ranked.includes(key)) ranked.push(key);
+    }
+    return ranked.map((severity) => ({ severity, count: counts.get(severity)! }));
+  }, [items]);
 
-  function FilterChipRow({
-    label,
-    options,
-    active,
-    onSelect,
-  }: {
-    label: string;
-    options: { value: string; label: string }[];
-    active: string;
-    onSelect: (value: string) => void;
-  }) {
-    if (options.length <= 1) return null;
-    return (
-      <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
-        <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
-        {options.map((option) => (
-          <Button
-            key={`${label}-${option.value}`}
-            size="sm"
-            variant={active === option.value ? "default" : "outline"}
-            className="h-7 shrink-0"
-            onClick={() => onSelect(option.value)}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
-    );
-  }
+  const priorityOptions = filterOptionsForMulti(filterOptions ?? []);
+  const severityOptions = filterOptionsForMulti(severityFilterOptions ?? []);
+  const pqcOptions = filterOptionsForMulti(pqcFilterOptions ?? []);
+  const statusOptions = filterOptionsForMulti(statusFilterOptions ?? []);
+  const showFilterBar =
+    priorityOptions.length > 0 ||
+    severityOptions.length > 0 ||
+    pqcOptions.length > 0 ||
+    statusOptions.length > 0;
+
+  const filtersAtDefault =
+    priorityFilter.size === 0 &&
+    severityFilter.size === 0 &&
+    pqcFilter.size === 0 &&
+    statusFilter.size === 0;
+
+  const resetFilters = () => {
+    setPriorityFilter(new Set());
+    setSeverityFilter(new Set());
+    setPqcFilter(new Set());
+    setStatusFilter(new Set());
+  };
 
   return (
     <section
       className={cn(
-        "flex min-h-[20rem] min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card ring-1 ring-foreground/10",
+        "flex min-h-[20rem] min-w-0 flex-1 flex-col overflow-hidden",
         className,
       )}
     >
+      {showSeveritySummary && severityCounts.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+          {severityCounts.map(({ severity, count }) => {
+            const label =
+              severity === "—"
+                ? "—"
+                : severity.charAt(0).toUpperCase() + severity.slice(1);
+            return (
+              <span
+                key={severity}
+                className={findingToneBadgeClass("severity", severity)}
+                style={findingToneBadgeStyle("severity", severity)}
+                title={`${count} ${label}`}
+              >
+                {label}
+                <span className="ml-1 tabular-nums">{count}</span>
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
       <header className="flex h-14 items-center gap-3 border-b px-4">
         <h2 className="truncate text-sm font-medium">{title}</h2>
-        <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-          {visible.length}
-        </span>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           <TablePageSizeSelect pageSize={pageSize} onPageSizeChange={setPageSize} />
           <div className="relative w-40 sm:w-56">
@@ -207,19 +262,43 @@ export function IssueListPanel({
         </div>
       </header>
       {showFilterBar ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
-          <FilterChipRow
-            label="Priority"
-            options={priorityChips}
-            active={priorityFilter}
-            onSelect={setPriorityFilter}
-          />
-          <FilterChipRow
-            label="Severity"
-            options={severityChips}
-            active={severityFilter}
-            onSelect={setSeverityFilter}
-          />
+        <div className="flex w-full min-w-0 items-center gap-x-2 gap-y-2 border-b px-4 py-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <FilterMultiSelect
+              label="Priority"
+              options={priorityOptions}
+              selected={priorityFilter}
+              onSelectedChange={setPriorityFilter}
+            />
+            <FilterMultiSelect
+              label="Severity"
+              options={severityOptions}
+              selected={severityFilter}
+              onSelectedChange={setSeverityFilter}
+            />
+            <FilterMultiSelect
+              label="PQC"
+              options={pqcOptions}
+              selected={pqcFilter}
+              onSelectedChange={setPqcFilter}
+            />
+            <FilterMultiSelect
+              label="Status"
+              options={statusOptions}
+              selected={statusFilter}
+              onSelectedChange={setStatusFilter}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 shrink-0"
+            disabled={filtersAtDefault}
+            onClick={resetFilters}
+          >
+            Reset
+          </Button>
         </div>
       ) : null}
       {selectedCount > 0 ? (
@@ -249,6 +328,7 @@ export function IssueListPanel({
               </TableHead>
               <TableHead className="w-16">Priority</TableHead>
               <TableHead className="w-24">Severity</TableHead>
+              <TableHead className="w-[6.5rem]">PQC</TableHead>
               <TableHead className="min-w-[10rem]">Location</TableHead>
               <TableHead className="min-w-[8rem]">Algorithm</TableHead>
               <TableHead className="min-w-[10rem]">Violation</TableHead>
@@ -258,7 +338,7 @@ export function IssueListPanel({
           <TableBody>
             {visible.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
                   No items.
                 </TableCell>
               </TableRow>
@@ -287,7 +367,14 @@ export function IssueListPanel({
                     <FindingToneBadge kind="priority" value={item.priority} />
                   </TableCell>
                   <TableCell>
-                    <FindingToneBadge kind="severity" value={item.severity} />
+                    <FindingToneBadge
+                      kind="severity"
+                      value={item.severity}
+                      priority={item.priority}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <PqcLabelBadge value={item.pqcLabel} />
                   </TableCell>
                   <TableCell className="max-w-[14rem] truncate" title={item.location}>
                     {item.location}

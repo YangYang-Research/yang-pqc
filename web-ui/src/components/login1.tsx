@@ -4,6 +4,7 @@ import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 
 interface Login1Props {
   heading?: string;
@@ -41,7 +42,7 @@ const Login1 = ({
         <div className="flex flex-col items-center gap-6 lg:justify-start">
           <a
             href={logo.url}
-            className="flex items-center gap-2 font-semibold text-foreground"
+            className="flex flex-col items-center gap-2 text-center text-foreground"
             onClick={(e) => e.preventDefault()}
           >
             {logo.src ? (
@@ -49,14 +50,16 @@ const Login1 = ({
                 src={logo.src}
                 alt={logo.alt}
                 title={logo.title}
-                className={cn("h-10 dark:invert", logo.className)}
+                className={cn("h-12 dark:invert", logo.className)}
               />
             ) : (
-              <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-                <Shield />
+              <span className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm [&_svg]:size-6">
+                <Shield aria-hidden />
               </span>
             )}
-            {logo.title ? <span>{logo.title}</span> : null}
+            {logo.title ? (
+              <span className="text-lg font-semibold tracking-tight">{logo.title}</span>
+            ) : null}
           </a>
           <form
             className="flex w-full max-w-sm min-w-sm flex-col items-center gap-y-4 rounded-md border border-muted bg-background px-6 py-8 shadow-md"
@@ -80,8 +83,7 @@ const Login1 = ({
               onChange={(e) => setUsername(e.target.value)}
               required
             />
-            <Input
-              type="password"
+            <PasswordInput
               name="password"
               placeholder="Password"
               className="text-sm"

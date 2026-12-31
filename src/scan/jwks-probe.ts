@@ -6,16 +6,35 @@ import { findingFingerprint, findingId } from "../fingerprint.js";
 
 const FETCH_TIMEOUT_MS = 15_000;
 
+export class JwksHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+    this.name = "JwksHttpError";
+  }
+}
+
+/** No published JWKS at this URL — not a policy signal. */
+export function isJwksAbsentHttpStatus(status: number): boolean {
+  return status === 404 || status === 410;
+}
+
 async function fetchText(url: string): Promise<string> {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ac.signal, redirect: "follow" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new JwksHttpError(res.status);
     return await res.text();
   } finally {
     clearTimeout(timer);
   }
+}
+
+function jwksFetchFailed(err: unknown): boolean {
+  return err instanceof JwksHttpError && isJwksAbsentHttpStatus(err.status);
 }
 
 export function normalizeJwksInput(input: string): string {
@@ -93,6 +112,7 @@ export async function scanJwksUrls(urls: string[], rules: PolicyRule[]): Promise
       const doc = JSON.parse(await fetchText(jwksUrl)) as { keys?: unknown[] };
       keys = (doc.keys ?? []).filter((k): k is { kty?: string; alg?: string; crv?: string } => !!k && typeof k === "object");
     } catch (err) {
+      if (jwksFetchFailed(err)) continue;
       const msg = err instanceof Error ? err.message : String(err);
       const path = internString(display);
       const ruleId = internString("jwks-probe-inconclusive");

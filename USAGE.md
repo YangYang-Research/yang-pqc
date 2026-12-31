@@ -201,7 +201,7 @@ yang-pqc web --clear-data    # remove projects/scans only; keep users, sessions,
 | Login | `admin` / `1` |
 | Database | `yang-pqc-workspace/web/yang-pqc-web.db` |
 
-**UI:** create **projects**, pick active project in the header, import paste/file into that project, list scans, create **API keys** (scoped to the active project).
+**UI:** create **projects**, pick active project in the header for import, list scans, create workspace **API keys** (send `projectId` on each API import).
 
 **API import** (Bearer API key from the dashboard):
 
@@ -212,9 +212,7 @@ curl -sS -X POST "http://127.0.0.1:9000/api/v1/import" \
   -F "file=@yang-pqc-workspace/cbom/ypqc-cbom-example.json;type=application/json"
 ```
 
-Form fields: `projectId` (or `project_id`) and `file` (scan JSON, `schema_version: 1`, same as `yang-pqc scan` output).
-
-Legacy JSON body: `POST /api/v1/cbom/import?project_id=<uuid>` with `Content-Type: application/json`.
+Form fields: `projectId` (or `project_id`) and `file` (scan JSON, `schema_version: 2`, same as `yang-pqc scan` output). For a new version in an existing scan series, also send `newVersionOfScan` (scan id from that series).
 
 Build note: `npm run build` bundles the dashboard into `dist/web-ui/`. UI uses [shadcn/ui](https://ui.shadcn.com/docs/installation) (`web-ui/components.json`); run `npm ci --prefix web-ui` before build.
 

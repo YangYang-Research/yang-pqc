@@ -13,17 +13,6 @@ rules:
     priority: P2
     severity: high
     policy_violations: [yyng.jwt.hs384_only]
-  - id: jwt-hs512
-    category: jwt
-    patterns:
-      - "\\bHS512\\b"
-      - 'alg:\\s*"HS512"'
-      - "alg:\\s*'HS512'"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: [HS384, HS512]
-    priority: P3
-    severity: info
   - id: jwt-alg-none
     category: jwt
     patterns:
@@ -172,30 +161,6 @@ rules:
     priority: P2
     severity: medium
     policy_violations: [yyng.symmetric.aes_gcm_required]
-  - id: aes-256-gcm-ok
-    category: symmetric
-    patterns:
-      - "AES-256-GCM"
-      - "aes-256-gcm"
-      - "A256GCM"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
-  - id: chacha20-symmetric
-    category: symmetric
-    patterns:
-      - "ChaCha20"
-      - "chacha20"
-      - "ChaCha20-Poly1305"
-      - "chacha20-poly1305"
-      - "ChaCha20-256"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: [ChaCha20-Poly1305]
-    priority: P3
-    severity: info
   - id: des-3des-weak
     category: symmetric
     patterns:
@@ -224,30 +189,6 @@ rules:
     recommend: [AES-256-GCM]
     priority: P2
     severity: medium
-  - id: hash-sha384-ok
-    category: hash
-    patterns:
-      - "createHash\\(\\s*['\"]sha384"
-      - "subtle\\.digest\\(\\s*['\"]SHA-384"
-      - "@noble/hashes/sha384"
-      - "\\bSHA-384\\b"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
-  - id: hash-sha512-internal
-    category: hash
-    patterns:
-      - "createHash\\(\\s*['\"]sha512"
-      - "subtle\\.digest\\(\\s*['\"]SHA-512"
-      - "@noble/hashes/sha512"
-      - "(?:^|[^A-Za-z0-9_-])SHA-512(?:[^A-Za-z0-9_-]|$)"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: [SHA-384, SHA-512]
-    priority: P3
-    severity: info
   - id: md5-sha1
     category: hash
     patterns:
@@ -343,19 +284,6 @@ rules:
     priority: P2
     severity: medium
     policy_violations: [yyng.tls.tls13_preferred]
-  - id: tls-pq-hybrid-signals-ok
-    category: tls
-    patterns:
-      - "X25519MLKEM768"
-      - "MLKEM768"
-      - "pq-key-exchange"
-      - "post-quantum"
-      - "tls_pqc"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
   - id: tls-x509-classical-key
     category: tls
     patterns:
@@ -513,37 +441,6 @@ rules:
     priority: P1
     severity: critical
     policy_violations: [yyng.asymmetric.dh_dsa_disallowed]
-  - id: hs384-ok
-    category: jwt
-    patterns:
-      - "\\bHS384\\b"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
-  - id: ml-dsa-ok
-    category: asymmetric_sig
-    patterns:
-      - "ML-DSA"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
-  - id: ml-kem-768-ok
-    category: asymmetric_kem
-    patterns:
-      - "ML-KEM-768"
-      - "mlkem768"
-      - "Kyber768"
-      - "X25519MLKEM768"
-      - "X25519-MLKEM-768"
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
   - id: ml-kem-non-default-param
     category: asymmetric_kem
     patterns:
@@ -596,27 +493,6 @@ rules:
     priority: P2
     severity: high
     policy_violations: [yyng.mobile.ios_security_classical]
-  - id: mobile-swift-cryptokit-import
-    category: hash
-    patterns:
-      - 'import CryptoKit'
-      - 'import Security'
-    post_quantum: ok
-    nist_status: allowed
-    recommend: [Prefer platform PQ/hybrid TLS and asymmetric APIs for new work]
-    priority: P3
-    severity: info
-  - id: mobile-androidx-security
-    category: kdf
-    patterns:
-      - 'androidx\\.security\\.crypto'
-      - 'EncryptedSharedPreferences'
-      - 'MasterKey\\.Builder'
-    post_quantum: ok
-    nist_status: allowed
-    recommend: []
-    priority: P3
-    severity: info
   - id: jwt-hmac-short-key
     category: mac
     patterns:

@@ -30,6 +30,7 @@ test("web -h lists port and login", () => {
   assert.match(out, /--reset/);
   assert.match(out, /admin/);
   assert.match(out, /api\/v1\/cbom\/import/);
+  assert.doesNotMatch(out, /--debug/);
 });
 
 test("scan -h lists scan options", () => {
@@ -101,7 +102,7 @@ test("policy --list runs", () => {
     assert.equal(r.status, 0, r.stderr || r.stdout);
     assert.match(r.stdout, /\| id\s+\| ver \| rules \| default \|/);
     assert.match(r.stdout, /^\| yyng-default\s+\| 1\s+\| \d+\s+\| x/m);
-    assert.match(r.stdout, /\| yyng-default\s+\| 1\s+\| 117\s+\| x/);
+    assert.match(r.stdout, /\| yyng-default\s+\| 1\s+\| 113\s+\| x/);
     assert.match(r.stdout, /cnsa-2\.0/);
     assert.doesNotMatch(r.stdout, /nist-ir8547\s+\| 2\s+\| x/);
   } finally {

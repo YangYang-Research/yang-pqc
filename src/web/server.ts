@@ -1,18 +1,40 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { packageRoot } from "../paths.js";
 import { openWebDb, webDbPath } from "./db.js";
+import {
+  type WebServerRuntime,
+  publicRuntimePayload,
+  resolveWebServerRuntime,
+} from "./web-server-runtime.js";
+import { parseDebugRoleHeader, resolveRequestRole } from "./debug-role.js";
 import { generateApiKey, hashApiKey, randomId, verifyPassword } from "./crypto-util.js";
+import {
+  changeLocalUserPassword,
+  createLocalUser,
+  getLocalUserAuth,
+  getUserRole,
+  listLocalUsers,
+  updateLocalUserRole,
+  type LocalUserAuth,
+} from "./local-users.js";
+import {
+  canAccessApiKeys,
+  canAccessUserAdmin,
+  canWriteWorkspace,
+  parseWorkspaceRole,
+  type WorkspaceRole,
+} from "./workspace-role.js";
 import {
   isFindingWorkflowStatus,
   updateFindingWorkflow,
 } from "./finding-status.js";
 import type { FindingWorkflowPatchBody } from "./finding-workflow-detail.js";
 import { deleteReportFinding } from "./finding-delete.js";
-import { importScanResultJson } from "./import-cbom.js";
-import { pickProjectId, readMultipartForm } from "./multipart.js";
+import { importScanResultJson, verifyImportScanResultJson } from "./import-cbom.js";
+import { pickNewVersionOfScan, pickProjectId, readMultipartForm } from "./multipart.js";
 import {
   createProject,
   deleteProject,
@@ -20,9 +42,40 @@ import {
   requireProjectId,
   updateProject,
 } from "./projects.js";
+import { parseScanTargetJson } from "../scan-target.js";
+import { listPolicyPacksForDashboard, readPolicyPackDetail } from "./policies.js";
+import { portfolioDashboardSummary } from "./dashboard-summary.js";
+import {
+  byPriorityFromSummaryJson,
+  quantumReadinessScoreFromSummaryJson,
+} from "./report-summary.js";
+import {
+  deleteScanSeries,
+  deleteScanSeriesByReportId,
+  deleteSingleReportVersion,
+  listProjectScanSeriesHeads,
+  listSeriesVersions,
+  seriesRootPolicyPack,
+} from "./scan-series.js";
+import {
+  baselineDownloadFilename,
+  buildReportBaselineFile,
+} from "./report-baseline.js";
+import { severityCountsByReportIds } from "./severity-counts.js";
 
 const SESSION_COOKIE = "ypqc_session";
 const SESSION_DAYS = 14;
+
+function packageVersion(): string {
+  try {
+    const pkg = JSON.parse(readFileSync(join(packageRoot(), "package.json"), "utf8")) as {
+      version?: string;
+    };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 function staticRoot(): string {
   return join(packageRoot(), "dist", "web-ui");
@@ -32,6 +85,20 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(text),
+  });
+  res.end(text);
+}
+
+function sendJsonDownload(
+  res: ServerResponse,
+  filename: string,
+  body: unknown,
+): void {
+  const text = `${JSON.stringify(body, null, 2)}\n`;
+  res.writeHead(200, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${filename}"`,
     "Content-Length": Buffer.byteLength(text),
   });
   res.end(text);
@@ -58,6 +125,51 @@ function parseCookies(req: IncomingMessage): Record<string, string> {
     out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
   }
   return out;
+}
+
+function forbid(res: ServerResponse, status: number, error: string): true {
+  sendJson(res, status, { error });
+  return true;
+}
+
+function requestRole(
+  db: DatabaseSync,
+  uid: string,
+  req: IncomingMessage,
+  runtime: WebServerRuntime,
+): WorkspaceRole | null {
+  return resolveRequestRole(getUserRole(db, uid), req, runtime);
+}
+
+function authProfileForRequest(
+  db: DatabaseSync,
+  uid: string,
+  req: IncomingMessage,
+  runtime: WebServerRuntime,
+): LocalUserAuth | null {
+  const user = getLocalUserAuth(db, uid);
+  if (!user) return null;
+  const role = requestRole(db, uid, req, runtime);
+  return role ? { ...user, role } : user;
+}
+
+function sessionMayWrite(
+  db: DatabaseSync,
+  uid: string,
+  req: IncomingMessage,
+  res: ServerResponse,
+  runtime: WebServerRuntime,
+): boolean {
+  const role = requestRole(db, uid, req, runtime);
+  if (!role) {
+    forbid(res, 401, "Unauthorized");
+    return false;
+  }
+  if (!canWriteWorkspace(role)) {
+    forbid(res, 403, "Read-only access");
+    return false;
+  }
+  return true;
 }
 
 function sessionUserId(db: DatabaseSync, req: IncomingMessage): string | null {
@@ -104,46 +216,99 @@ function authenticateApiKey(
   return row;
 }
 
+function mapReportListRows(
+  db: DatabaseSync,
+  rows: ({ id: string; summary_json: unknown } & Record<string, unknown>)[],
+) {
+  const severityByReport = severityCountsByReportIds(
+    db,
+    rows.map((r) => r.id),
+  );
+  return rows.map((row) => {
+    const { summary_json, ...rest } = row;
+    return {
+      ...rest,
+      severity_counts: severityByReport.get(row.id) ?? {},
+      quantum_readiness_score: quantumReadinessScoreFromSummaryJson(summary_json),
+      by_priority: byPriorityFromSummaryJson(summary_json),
+    };
+  });
+}
+
 function listReports(db: DatabaseSync, projectId?: string | null) {
   const pid = projectId?.trim();
   if (pid) {
-    return db
-      .prepare(
-        `SELECT id, project_id, display_name, scanned_at, policy_pack, findings_count,
-                import_source, created_at, scan_root
-         FROM ypqc_cbom_reports
-         WHERE project_id = ?
-         ORDER BY created_at DESC LIMIT 200`,
-      )
-      .all(pid);
+    const seriesRows = listProjectScanSeriesHeads(db, pid);
+    return mapReportListRows(
+      db,
+      seriesRows.map((row) => ({ ...row })) as ({
+        id: string;
+        summary_json: unknown;
+      } & Record<string, unknown>)[],
+    );
   }
-  return db
+  const rows = db
     .prepare(
-      `SELECT id, project_id, display_name, scanned_at, policy_pack, findings_count,
-              import_source, created_at, scan_root
-       FROM ypqc_cbom_reports ORDER BY created_at DESC LIMIT 200`,
+      `SELECT r.id, r.project_id, p.name AS project_name, r.scan_series_id, r.scan_version, r.display_name,
+              r.scanned_at, r.policy_pack, r.findings_count, r.import_source, r.created_at, r.scan_target_json,
+              r.summary_json
+       FROM ypqc_cbom_reports r
+       INNER JOIN ypqc_projects p ON p.id = r.project_id
+       ORDER BY r.created_at DESC`,
     )
-    .all();
+    .all() as { id: string }[];
+  return mapReportListRows(
+    db,
+    rows as ({ id: string; summary_json: unknown } & Record<string, unknown>)[],
+  );
+}
+
+function reportRowForApi(row: Record<string, unknown>): Record<string, unknown> {
+  const { scan_target_json, summary_json, ...rest } = row;
+  const target = parseScanTargetJson(
+    typeof scan_target_json === "string" ? scan_target_json : undefined,
+  );
+  return {
+    ...rest,
+    target,
+    quantum_readiness_score: quantumReadinessScoreFromSummaryJson(summary_json),
+  };
 }
 
 function getReport(db: DatabaseSync, id: string) {
   const report = db
     .prepare(
-      `SELECT id, project_id, display_name, scanned_at, policy_pack, findings_count, summary_json,
-              scan_root, tool_name, tool_version, duration_ms, import_source, created_at
+      `SELECT id, project_id, scan_series_id, scan_version, display_name, scanned_at, policy_pack, findings_count, summary_json,
+              scan_target_json, tool_name, tool_version, duration_ms, import_source, created_at
        FROM ypqc_cbom_reports WHERE id = ?`,
     )
-    .get(id);
+    .get(id) as Record<string, unknown> | undefined;
   if (!report) return null;
   const findings = db
     .prepare(
       `SELECT finding_id, rule_id, severity, priority, status, pqc_label, location_json, source,
               algorithm, policy_violations_json, recommended_json,
               post_quantum_impact, nist_status, notes, role, fingerprint, detail_json
-       FROM ypqc_cbom_findings WHERE report_id = ? ORDER BY severity DESC, rule_id ASC LIMIT 500`,
+       FROM ypqc_cbom_findings WHERE report_id = ?
+       ORDER BY
+         CASE priority
+           WHEN 'P1' THEN 0 WHEN 'P2' THEN 1 WHEN 'P3' THEN 2 WHEN 'P4' THEN 3 WHEN 'P5' THEN 4
+           ELSE 5
+         END,
+         CASE severity
+           WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3
+           WHEN 'info' THEN 4 WHEN 'none' THEN 4 ELSE 6
+         END,
+         rule_id ASC
+       LIMIT 5000`,
     )
     .all(id);
-  return { report, findings };
+  const scanSeriesId = String(report.scan_series_id ?? "");
+  const series_versions =
+    scanSeriesId.length > 0 ? listSeriesVersions(db, scanSeriesId) : [];
+  const series_root_policy_pack =
+    scanSeriesId.length > 0 ? seriesRootPolicyPack(db, scanSeriesId) : null;
+  return { report: reportRowForApi(report), findings, series_versions, series_root_policy_pack };
 }
 
 async function handleApi(
@@ -151,13 +316,26 @@ async function handleApi(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
+  runtime: WebServerRuntime,
 ): Promise<boolean> {
   const path = url.pathname;
+
+  if (req.method === "GET" && path === "/api/server/runtime") {
+    sendJson(res, 200, { ...publicRuntimePayload(runtime), version: packageVersion() });
+    return true;
+  }
+
+  if (runtime.allowDebugRoleHeader && parseDebugRoleHeader(req) === "invalid") {
+    sendJson(res, 400, { error: "Invalid x-role" });
+    return true;
+  }
 
   if (req.method === "POST" && path === "/api/auth/login") {
     const body = JSON.parse(await readBody(req, 65536)) as { username?: string; password?: string };
     const row = db
-      .prepare("SELECT id, password_hash FROM ypqc_local_users WHERE username = ? LIMIT 1")
+      .prepare(
+        "SELECT id, password_hash FROM ypqc_local_users WHERE username = ? LIMIT 1",
+      )
       .get(body.username ?? "") as { id: string; password_hash: string } | undefined;
     if (!row || !verifyPassword(body.password ?? "", row.password_hash)) {
       sendJson(res, 401, { error: "Invalid credentials" });
@@ -168,7 +346,8 @@ async function handleApi(
       "INSERT INTO ypqc_sessions (id, user_id, expires_at) VALUES (?, ?, datetime('now', ?))",
     ).run(sid, row.id, `+${SESSION_DAYS} days`);
     setSessionCookie(res, sid);
-    sendJson(res, 200, { ok: true, username: body.username });
+    const profile = authProfileForRequest(db, row.id, req, runtime);
+    sendJson(res, 200, { ok: true, ...(profile ?? { username: body.username ?? "", must_change_password: false, role: "viewer" as const }) });
     return true;
   }
 
@@ -186,10 +365,35 @@ async function handleApi(
       sendJson(res, 401, { error: "Unauthorized" });
       return true;
     }
-    const user = db
-      .prepare("SELECT username FROM ypqc_local_users WHERE id = ?")
-      .get(uid) as { username: string };
-    sendJson(res, 200, { username: user.username });
+    const user = authProfileForRequest(db, uid, req, runtime);
+    if (!user) {
+      sendJson(res, 401, { error: "Unauthorized" });
+      return true;
+    }
+    sendJson(res, 200, user);
+    return true;
+  }
+
+  if (req.method === "POST" && path === "/api/auth/change-password") {
+    const uid = sessionUserId(db, req);
+    if (!uid) {
+      sendJson(res, 401, { error: "Unauthorized" });
+      return true;
+    }
+    const body = JSON.parse(await readBody(req, 65536)) as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+    try {
+      changeLocalUserPassword(db, uid, {
+        currentPassword: body.currentPassword,
+        newPassword: body.newPassword ?? "",
+      });
+      const user = authProfileForRequest(db, uid, req, runtime);
+      sendJson(res, 200, { ok: true, ...(user ?? {}) });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
     return true;
   }
 
@@ -223,6 +427,14 @@ async function handleApi(
         if (!displayName && upload.filename) {
           displayName = upload.filename.replace(/\.json$/i, "").trim() || undefined;
         }
+        const newVersionOfScan = pickNewVersionOfScan(form.fields);
+        const result = importScanResultJson(db, raw, "api", {
+          displayName,
+          projectId: projectParam,
+          newVersionOfScan,
+        });
+        sendJson(res, result.duplicate ? 200 : 201, result);
+        return true;
       } else {
         raw = await readBody(req);
       }
@@ -239,8 +451,13 @@ async function handleApi(
   }
 
   const uid = sessionUserId(db, req);
-  if (!uid && path.startsWith("/api/")) {
+  if (!uid) {
     sendJson(res, 401, { error: "Unauthorized" });
+    return true;
+  }
+
+  if (req.method === "GET" && path === "/api/dashboard/summary") {
+    sendJson(res, 200, { summary: portfolioDashboardSummary(db) });
     return true;
   }
 
@@ -249,7 +466,28 @@ async function handleApi(
     return true;
   }
 
+  if (req.method === "GET" && path === "/api/policies") {
+    sendJson(res, 200, listPolicyPacksForDashboard());
+    return true;
+  }
+
+  if (req.method === "GET" && path.startsWith("/api/policies/")) {
+    const packId = decodeURIComponent(path.slice("/api/policies/".length));
+    if (!packId || packId.includes("/")) {
+      sendJson(res, 400, { error: "Invalid policy id" });
+      return true;
+    }
+    try {
+      sendJson(res, 200, readPolicyPackDetail(packId));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      sendJson(res, message === "Policy pack not found" ? 404 : 400, { error: message });
+    }
+    return true;
+  }
+
   if (req.method === "POST" && path === "/api/projects") {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const body = JSON.parse(await readBody(req, 65536)) as {
       name?: string;
       description?: string;
@@ -264,6 +502,7 @@ async function handleApi(
   }
 
   if (req.method === "PATCH" && path.startsWith("/api/projects/")) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const id = path.slice("/api/projects/".length);
     if (!id || id.includes("/")) {
       sendJson(res, 400, { error: "Invalid project id" });
@@ -283,6 +522,7 @@ async function handleApi(
   }
 
   if (req.method === "DELETE" && path.startsWith("/api/projects/")) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const id = path.slice("/api/projects/".length);
     if (!id || id.includes("/")) {
       sendJson(res, 400, { error: "Invalid project id" });
@@ -302,23 +542,80 @@ async function handleApi(
     return true;
   }
 
+  if (req.method === "DELETE" && path.startsWith("/api/scan-series/")) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
+    let seriesId = path.slice("/api/scan-series/".length);
+    try {
+      seriesId = decodeURIComponent(seriesId);
+    } catch {
+      sendJson(res, 400, { error: "Invalid scan series id" });
+      return true;
+    }
+    const projectId = url.searchParams.get("project_id")?.trim();
+    if (!seriesId || seriesId.includes("/")) {
+      sendJson(res, 400, { error: "Invalid scan series id" });
+      return true;
+    }
+    let changes = 0;
+    if (projectId) {
+      changes = deleteScanSeries(db, projectId, seriesId);
+    } else {
+      const row = db
+        .prepare(
+          `SELECT project_id FROM ypqc_cbom_reports WHERE scan_series_id = ? LIMIT 1`,
+        )
+        .get(seriesId) as { project_id: string } | undefined;
+      if (row?.project_id) {
+        changes = deleteScanSeries(db, row.project_id, seriesId);
+      }
+    }
+    if (changes === 0) {
+      sendJson(res, 404, { error: "Not found" });
+      return true;
+    }
+    sendJson(res, 200, { ok: true, deletedReports: changes });
+    return true;
+  }
+
   if (req.method === "DELETE" && path.startsWith("/api/reports/")) {
-    const id = path.slice("/api/reports/".length);
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
+    let id = path.slice("/api/reports/".length);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      sendJson(res, 400, { error: "Invalid report id" });
+      return true;
+    }
     if (!id || id.includes("/")) {
       sendJson(res, 400, { error: "Invalid report id" });
       return true;
     }
-    const result = db.prepare("DELETE FROM ypqc_cbom_reports WHERE id = ?").run(id);
-    if (result.changes === 0) {
-      sendJson(res, 404, { error: "Not found" });
-      return true;
+    const scope = url.searchParams.get("scope");
+    try {
+      if (scope === "version") {
+        const result = deleteSingleReportVersion(db, id);
+        if (result.deletedReports === 0) {
+          sendJson(res, 404, { error: "Not found" });
+          return true;
+        }
+        sendJson(res, 200, { ok: true, ...result });
+        return true;
+      }
+      const changes = deleteScanSeriesByReportId(db, id);
+      if (changes === 0) {
+        sendJson(res, 404, { error: "Not found" });
+        return true;
+      }
+      sendJson(res, 200, { ok: true, deletedReports: changes, seriesRemoved: true });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
     }
-    sendJson(res, 200, { ok: true });
     return true;
   }
 
   const reportFindingMatch = path.match(/^\/api\/reports\/([^/]+)\/findings\/([^/]+)$/);
   if (req.method === "DELETE" && reportFindingMatch) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const reportId = reportFindingMatch[1]!;
     const findingId = reportFindingMatch[2]!;
     const reportExists = db
@@ -338,6 +635,7 @@ async function handleApi(
   }
 
   if (req.method === "PATCH" && reportFindingMatch) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const reportId = reportFindingMatch[1]!;
     const findingId = reportFindingMatch[2]!;
     const body = JSON.parse(await readBody(req, 65536)) as {
@@ -380,6 +678,28 @@ async function handleApi(
     return true;
   }
 
+  if (req.method === "GET" && path.startsWith("/api/reports/") && path.endsWith("/baseline")) {
+    const id = path.slice("/api/reports/".length, -"/baseline".length);
+    if (!id || id.includes("/")) {
+      sendJson(res, 404, { error: "Not found" });
+      return true;
+    }
+    const meta = db
+      .prepare("SELECT display_name FROM ypqc_cbom_reports WHERE id = ? LIMIT 1")
+      .get(id) as { display_name: string } | undefined;
+    if (!meta) {
+      sendJson(res, 404, { error: "Not found" });
+      return true;
+    }
+    try {
+      const file = buildReportBaselineFile(db, id);
+      sendJsonDownload(res, baselineDownloadFilename(meta.display_name), file);
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
   if (req.method === "GET" && path.startsWith("/api/reports/")) {
     const id = path.slice("/api/reports/".length);
     if (id.includes("/")) {
@@ -395,18 +715,48 @@ async function handleApi(
     return true;
   }
 
+  if (req.method === "POST" && path === "/api/imports/cbom/verify") {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
+    const raw = await readBody(req);
+    const body = JSON.parse(raw || "{}") as {
+      json?: string;
+      projectId?: string;
+      newVersionOfScan?: string;
+      newVersionOfReportId?: string;
+    };
+    const payload = body.json ?? raw;
+    const newVersionOfScan =
+      body.newVersionOfScan?.trim() || body.newVersionOfReportId?.trim() || undefined;
+    try {
+      const result = verifyImportScanResultJson(db, payload, {
+        projectId: body.projectId,
+        newVersionOfScan,
+      });
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
   if (req.method === "POST" && path === "/api/imports/cbom") {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
     const raw = await readBody(req);
     const body = JSON.parse(raw || "{}") as {
       json?: string;
       displayName?: string;
       projectId?: string;
+      newVersionOfScan?: string;
+      newVersionOfReportId?: string;
     };
     const payload = body.json ?? raw;
+    const newVersionOfScan =
+      body.newVersionOfScan?.trim() || body.newVersionOfReportId?.trim() || undefined;
     try {
       const result = importScanResultJson(db, payload, "ui", {
         displayName: body.displayName,
         projectId: body.projectId,
+        newVersionOfScan,
       });
       sendJson(res, result.duplicate ? 200 : 201, result);
     } catch (err) {
@@ -415,7 +765,73 @@ async function handleApi(
     return true;
   }
 
+  if (req.method === "GET" && path === "/api/users") {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessUserAdmin(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
+    sendJson(res, 200, { users: listLocalUsers(db) });
+    return true;
+  }
+
+  if (req.method === "POST" && path === "/api/users") {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessUserAdmin(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
+    const body = JSON.parse(await readBody(req, 65536)) as {
+      username?: string;
+      password?: string;
+      role?: string;
+    };
+    const newRole = parseWorkspaceRole(body.role) ?? "viewer";
+    try {
+      const user = createLocalUser(db, {
+        username: body.username ?? "",
+        password: body.password ?? "",
+        role: newRole,
+      });
+      sendJson(res, 201, { user });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
+  if (req.method === "PATCH" && path.startsWith("/api/users/")) {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessUserAdmin(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
+    const targetId = path.slice("/api/users/".length);
+    if (!targetId || targetId.includes("/")) {
+      sendJson(res, 400, { error: "Invalid user id" });
+      return true;
+    }
+    const body = JSON.parse(await readBody(req, 65536)) as { role?: string };
+    const nextRole = parseWorkspaceRole(body.role);
+    if (!nextRole) {
+      sendJson(res, 400, { error: "Invalid role" });
+      return true;
+    }
+    try {
+      updateLocalUserRole(db, uid, targetId, nextRole);
+      sendJson(res, 200, { ok: true });
+    } catch (err) {
+      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+    }
+    return true;
+  }
+
   if (req.method === "GET" && path === "/api/api-keys") {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessApiKeys(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
     const keys = db
       .prepare(
         `SELECT k.id, k.name, k.key_prefix, k.project_id, k.created_at, k.last_used_at,
@@ -430,17 +846,25 @@ async function handleApi(
   }
 
   if (req.method === "POST" && path === "/api/api-keys") {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessApiKeys(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
     const body = JSON.parse(await readBody(req, 65536)) as {
       name?: string;
       projectId?: string;
     };
     const name = (body.name ?? "API import").trim().slice(0, 128) || "API import";
-    let projectId: string;
-    try {
-      projectId = requireProjectId(db, body.projectId);
-    } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
-      return true;
+    let projectId: string | null = null;
+    const scoped = body.projectId?.trim();
+    if (scoped) {
+      try {
+        projectId = requireProjectId(db, scoped);
+      } catch (err) {
+        sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        return true;
+      }
     }
     const { token, prefix, hash } = generateApiKey();
     const id = randomId();
@@ -452,6 +876,11 @@ async function handleApi(
   }
 
   if (req.method === "DELETE" && path.startsWith("/api/api-keys/")) {
+    const role = requestRole(db, uid, req, runtime);
+    if (!role || !canAccessApiKeys(role)) {
+      forbid(res, 403, "Admin only");
+      return true;
+    }
     const id = path.slice("/api/api-keys/".length);
     db.prepare("DELETE FROM ypqc_api_keys WHERE id = ?").run(id);
     sendJson(res, 200, { ok: true });
@@ -461,7 +890,11 @@ async function handleApi(
   return false;
 }
 
-function serveStatic(res: ServerResponse, filePath: string): void {
+function serveStatic(
+  res: ServerResponse,
+  filePath: string,
+  opts?: { noCache?: boolean },
+): void {
   const ext = extname(filePath).toLowerCase();
   const types: Record<string, string> = {
     ".html": "text/html; charset=utf-8",
@@ -471,7 +904,12 @@ function serveStatic(res: ServerResponse, filePath: string): void {
     ".ico": "image/x-icon",
     ".json": "application/json",
   };
-  res.writeHead(200, { "Content-Type": types[ext] ?? "application/octet-stream" });
+  const noCache =
+    opts?.noCache && (ext === ".html" || ext === ".js" || ext === ".css");
+  res.writeHead(200, {
+    "Content-Type": types[ext] ?? "application/octet-stream",
+    ...(noCache ? { "Cache-Control": "no-store" } : {}),
+  });
   createReadStream(filePath).pipe(res);
 }
 
@@ -481,7 +919,17 @@ export interface WebServerHandle {
   close: () => Promise<void>;
 }
 
-export function startWebServer(port: number, cwd = process.cwd()): Promise<WebServerHandle> {
+export type StartWebServerOptions = {
+  /** Shorthand for {@link resolveWebServerRuntime} debug profile. */
+  debug?: boolean;
+};
+
+export function startWebServer(
+  port: number,
+  cwd = process.cwd(),
+  options: StartWebServerOptions = {},
+): Promise<WebServerHandle> {
+  const runtime = resolveWebServerRuntime(options);
   const db = openWebDb(cwd);
   const root = staticRoot();
   if (!existsSync(join(root, "index.html"))) {
@@ -499,23 +947,37 @@ export function startWebServer(port: number, cwd = process.cwd()): Promise<WebSe
       }
       const url = new URL(req.url, `http://${req.headers.host ?? "localhost"}`);
       if (url.pathname.startsWith("/api/")) {
-        const handled = await handleApi(db, req, res, url);
+        if (runtime.apiRequestLogging) {
+          const method = req.method ?? "GET";
+          const apiPath = url.pathname;
+          const started = Date.now();
+          res.on("finish", () => {
+            console.error(
+              `[web:api] ${method} ${apiPath} ${res.statusCode} ${Date.now() - started}ms`,
+            );
+          });
+        }
+        const handled = await handleApi(db, req, res, url, runtime);
         if (handled) return;
       }
       let rel = url.pathname === "/" ? "/index.html" : url.pathname;
       const filePath = join(root, rel);
+      const staticOpts = runtime.staticNoCache ? { noCache: true as const } : undefined;
       if (!filePath.startsWith(root) || !existsSync(filePath) || statSync(filePath).isDirectory()) {
         if (existsSync(join(root, "index.html"))) {
-          serveStatic(res, join(root, "index.html"));
+          serveStatic(res, join(root, "index.html"), staticOpts);
           return;
         }
         res.writeHead(404);
         res.end("Not found");
         return;
       }
-      serveStatic(res, filePath);
+      serveStatic(res, filePath, staticOpts);
     } catch (err) {
-      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      sendJson(res, 500, {
+        error: runtime.exposeErrorDetails ? message : "Internal server error",
+      });
     }
   });
 

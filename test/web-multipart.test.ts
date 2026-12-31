@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { Readable } from "node:stream";
 import test from "node:test";
-import { pickProjectId, readMultipartForm } from "../src/web/multipart.js";
+import {
+  pickNewVersionOfScan,
+  pickProjectId,
+  readMultipartForm,
+} from "../src/web/multipart.js";
 
 function multipartRequest(body: string, boundary = "testboundary"): import("node:http").IncomingMessage {
   const req = Readable.from([Buffer.from(body)]) as import("node:http").IncomingMessage;
@@ -34,4 +38,10 @@ test("readMultipartForm extracts projectId and file", async () => {
 test("pickProjectId accepts aliases", () => {
   assert.equal(pickProjectId({ project_id: "a" }), "a");
   assert.equal(pickProjectId({ projectid: "b" }), "b");
+});
+
+test("pickNewVersionOfScan accepts aliases", () => {
+  assert.equal(pickNewVersionOfScan({ newVersionOfScan: "s1" }), "s1");
+  assert.equal(pickNewVersionOfScan({ new_version_of_scan: "s2" }), "s2");
+  assert.equal(pickNewVersionOfScan({ newVersionOfReportId: "r1" }), "r1");
 });

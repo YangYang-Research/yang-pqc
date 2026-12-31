@@ -2,12 +2,18 @@ import type { CbomFinding, PqcLabel } from "../types.js";
 
 import { isUnresolvedDynamicFinding } from "./dynamic-crypto.js";
 
+/** PQC-ready rows are P5 / compliant inventory only (not generic post_quantum ok). */
+export function isPqcReadyFinding(f: CbomFinding): boolean {
+  const rid = f.rule_id.startsWith("ast.") ? f.rule_id.slice(4) : f.rule_id;
+  return f.priority === "P5" || f.severity === "none" || rid.startsWith("inv-");
+}
+
 export function derivePqcLabel(f: CbomFinding): PqcLabel {
+  if (isPqcReadyFinding(f)) {
+    return "pqc_ready";
+  }
   if (isUnresolvedDynamicFinding(f)) {
     return "unresolved";
-  }
-  if (f.compliance_posture === "pq_native" || f.compliance_posture === "cnsa_2_ready") {
-    return "pqc_ready";
   }
   if (f.compliance_posture === "exposed") {
     return "vulnerable";
@@ -18,10 +24,10 @@ export function derivePqcLabel(f: CbomFinding): PqcLabel {
   if (f.rule_id === "tls-probe-inconclusive" || f.notes?.includes("inconclusive")) {
     return "inconclusive";
   }
-  if (f.rule_id.startsWith("inv-") || f.pqc_posture === "post_quantum") {
+  if (f.rule_id === "tls-hybrid-observed" || f.rule_id === "tls-pq-hybrid-offer-accepted") {
     return "pqc_ready";
   }
-  if (f.rule_id === "tls-hybrid-observed" || f.rule_id === "tls-pq-hybrid-offer-accepted") {
+  if (f.pqc_posture === "post_quantum") {
     return "pqc_ready";
   }
   if (f.rule_id.startsWith("tls-pq-probe-inconclusive") || f.rule_id === "tls-pq-probe-inconclusive") {

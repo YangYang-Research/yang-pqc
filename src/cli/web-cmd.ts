@@ -28,7 +28,7 @@ API import (Bearer API key from the dashboard):
   Legacy JSON body:
   POST /api/v1/cbom/import?project_id=<id>
   Content-Type: application/json
-  Body: yang-pqc scan JSON (schema_version 1)
+  Body: yang-pqc scan JSON (schema_version 2)
 `);
 }
 

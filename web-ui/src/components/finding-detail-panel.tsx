@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FindingStatusSelect } from "@/components/finding-status-select";
 import { FindingToneBadge } from "@/components/finding-tone-badge";
+import { PqcLabelBadge } from "@/components/pqc-label-badge";
+import { normalizePqcLabelFromFinding } from "@/lib/pqc-label";
 import {
   formatFindingJsonList,
   locationLabelFromJson,
@@ -21,7 +23,6 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
@@ -42,15 +43,15 @@ function DetailRow({
         className,
       )}
     >
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+      <div className="text-muted-foreground">{label}</div>
+      <div className="min-w-0 break-words">{children}</div>
     </div>
   );
 }
 
 function SnippetBlock({ text }: { text: string }) {
   return (
-    <DetailRow label="Snippet">
+    <DetailRow label="Snippet" className="gap-2 sm:grid-cols-1">
       <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-sm leading-relaxed whitespace-pre-wrap">
         {text}
       </pre>
@@ -70,13 +71,13 @@ function KeyProfileSection({ profile }: { profile: StoredKeyProfile }) {
   return (
     <div className="mb-4 space-y-1">
       <p className="mb-2 text-sm text-muted-foreground">Key profile</p>
-      <dl>
+      <div>
         {rows.map(([label, value]) => (
           <DetailRow key={label} label={label}>
             {value}
           </DetailRow>
         ))}
-      </dl>
+      </div>
     </div>
   );
 }
@@ -101,13 +102,13 @@ function PlaybookSection({ playbook }: { playbook: StoredPlaybook }) {
         </ol>
       ) : null}
       {stackHints && stackHints.length > 0 ? (
-        <dl>
+        <div>
           {stackHints.map(([stack, hint]) => (
             <DetailRow key={stack} label={stack}>
               {hint}
             </DetailRow>
           ))}
-        </dl>
+        </div>
       ) : null}
       {playbook.agent_prompt?.trim() ? (
         <div>
@@ -175,48 +176,48 @@ function ActionSection({
   const expiresId = `workflow-expires-${finding.finding_id}`;
 
   return (
-    <div className="mt-6 space-y-4 border-t pt-4">
-      <p className="text-sm text-muted-foreground">Action</p>
-      <div className="space-y-2">
-        <Label htmlFor={`workflow-status-${finding.finding_id}`}>Status</Label>
-        <FindingStatusSelect
-          value={status}
-          disabled={statusDisabled}
-          onValueChange={setStatus}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor={noteId}>Note</Label>
-        <Textarea
-          id={noteId}
-          value={note}
-          disabled={statusDisabled}
-          placeholder="Rationale or follow-up…"
-          className="min-h-20 bg-white"
-          onChange={(event) => setNote(event.target.value)}
-        />
-      </div>
-      {showExpiration ? (
-        <div className="space-y-2">
-          <Label htmlFor={expiresId}>Expiration</Label>
-          <Input
-            id={expiresId}
-            type="date"
-            value={expiresAt}
+    <div className="mt-6 border-t pt-2">
+      <div>
+        <DetailRow label="Note" className="gap-2 sm:grid-cols-1">
+          <Textarea
+            id={noteId}
+            value={note}
             disabled={statusDisabled}
-            className="w-full max-w-[11rem] bg-white"
-            onChange={(event) => setExpiresAt(event.target.value)}
+            placeholder="Rationale or follow-up…"
+            className="min-h-20 bg-white"
+            onChange={(event) => setNote(event.target.value)}
           />
-        </div>
-      ) : null}
-      <Button
-        type="button"
-        size="sm"
-        disabled={statusDisabled || !dirty}
-        onClick={() => void save()}
-      >
-        Save
-      </Button>
+        </DetailRow>
+        <DetailRow label="Status">
+          <FindingStatusSelect
+            value={status}
+            disabled={statusDisabled}
+            onValueChange={setStatus}
+          />
+        </DetailRow>
+        {showExpiration ? (
+          <DetailRow label="Expiration">
+            <Input
+              id={expiresId}
+              type="date"
+              value={expiresAt}
+              disabled={statusDisabled}
+              className="w-full max-w-[11rem] bg-white"
+              onChange={(event) => setExpiresAt(event.target.value)}
+            />
+          </DetailRow>
+        ) : null}
+      </div>
+      <div className="flex justify-end pb-2 pt-1">
+        <Button
+          type="button"
+          size="sm"
+          disabled={statusDisabled || !dirty}
+          onClick={() => void save()}
+        >
+          Save
+        </Button>
+      </div>
     </div>
   );
 }
@@ -232,14 +233,15 @@ function FindingDetailBody({
 }) {
   const stored = parseFindingDetailJson(finding.detail_json);
   const snippet = locationSnippetFromJson(finding.location_json);
+  const pqcLabel = normalizePqcLabelFromFinding(finding);
   return (
     <>
-      <dl>
+      <div>
+        <DetailRow label="PQC label">
+          <PqcLabelBadge value={pqcLabel} />
+        </DetailRow>
         <DetailRow label="Location">{locationLabelFromJson(finding.location_json)}</DetailRow>
-      </dl>
-      {snippet ? <SnippetBlock text={snippet} /> : null}
-      <dl>
-        <DetailRow label="Source">{finding.source || "—"}</DetailRow>
+        {snippet ? <SnippetBlock text={snippet} /> : null}
         <DetailRow label="Algorithm">{finding.algorithm?.trim() || "—"}</DetailRow>
         <DetailRow label="Role">{finding.role?.trim() || "—"}</DetailRow>
         <DetailRow label="Violation">
@@ -257,13 +259,11 @@ function FindingDetailBody({
         <DetailRow label="PQ impact">{finding.post_quantum_impact || "—"}</DetailRow>
         <DetailRow label="NIST status">{finding.nist_status || "—"}</DetailRow>
         {finding.notes?.trim() ? <DetailRow label="Notes">{finding.notes.trim()}</DetailRow> : null}
-      </dl>
-      {stored?.key_profile ? <KeyProfileSection profile={stored.key_profile} /> : null}
-      <dl>
         <DetailRow label="Fingerprint">
           <span className="font-mono text-xs break-all">{finding.fingerprint}</span>
         </DetailRow>
-      </dl>
+      </div>
+      {stored?.key_profile ? <KeyProfileSection profile={stored.key_profile} /> : null}
       {stored?.playbook ? <PlaybookSection playbook={stored.playbook} /> : null}
       <ActionSection
         finding={finding}
@@ -299,12 +299,18 @@ export function FindingDetailPanel({
     );
   }
 
-  const title = finding.pqc_label?.trim() || finding.rule_id;
+  const title = finding.rule_id;
+  const pqcLabel = normalizePqcLabelFromFinding(finding);
 
   const headerBadges = (
     <div className="flex flex-wrap items-center gap-2">
       <FindingToneBadge kind="priority" value={finding.priority} />
-      <FindingToneBadge kind="severity" value={finding.severity} />
+      <FindingToneBadge
+        kind="severity"
+        value={finding.severity}
+        priority={finding.priority}
+      />
+      <PqcLabelBadge value={pqcLabel} />
     </div>
   );
 

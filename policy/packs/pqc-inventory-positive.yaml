@@ -1,5 +1,6 @@
 id: pqc-inventory-positive
 version: 1
+# PQ-compliant algorithm inventory (P5). Risk / transition rules live in other packs.
 rules:
   - id: inv-ml-kem
     category: asymmetric_kem
@@ -10,7 +11,7 @@ rules:
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
     severity: info
   - id: inv-ml-dsa
     category: asymmetric_sig
@@ -20,7 +21,7 @@ rules:
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
     severity: info
   - id: inv-slh-dsa
     category: asymmetric_sig
@@ -30,38 +31,130 @@ rules:
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
     severity: info
   - id: inv-hybrid-tls
     category: tls
     patterns:
       - "X25519MLKEM768"
+      - "X25519-MLKEM-768"
       - "MLKEM768"
       - "tls_pqc"
       - "pq-key-exchange"
+      - "post-quantum"
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
     severity: info
   - id: inv-hs384
     category: jwt
     patterns:
       - "\\bHS384\\b"
+      - 'alg:\\s*"HS384"'
+      - "alg:\\s*'HS384'"
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
+    severity: info
+  - id: inv-hs512
+    category: jwt
+    patterns:
+      - "\\bHS512\\b"
+      - 'alg:\\s*"HS512"'
+      - "alg:\\s*'HS512'"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-aes-256-gcm
+    category: symmetric
+    patterns:
+      - "AES-256-GCM"
+      - "aes-256-gcm"
+      - "A256GCM"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-chacha20-poly1305
+    category: symmetric
+    patterns:
+      - "ChaCha20-Poly1305"
+      - "chacha20-poly1305"
+      - "chacha20-poly1305@openssh.com"
+      - "ChaCha20-256"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-hmac-sha384-plus
+    category: mac
+    patterns:
+      - "HMAC-SHA-384"
+      - "HmacSHA384"
+      - "HmacSHA512"
+      - "HMAC-SHA-512"
+      - "createHmac\\(\\s*['\"]sha384"
+      - "createHmac\\(\\s*['\"]sha512"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-kdf-sha384-plus
+    category: kdf
+    patterns:
+      - "HKDF.*SHA-384"
+      - "hkdf.*sha384"
+      - "HKDF.*SHA-512"
+      - "PBKDF2.*SHA-384"
+      - "pbkdf2.*sha-?384"
+      - "PBKDF2.*SHA-512"
+      - "pbkdf2.*sha-?512"
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-mobile-swift-cryptokit
+    category: crypto_lib
+    patterns:
+      - 'import CryptoKit'
+      - 'import Security'
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
+    severity: info
+  - id: inv-mobile-androidx-security
+    category: crypto_lib
+    patterns:
+      - 'androidx\\.security\\.crypto'
+      - 'EncryptedSharedPreferences'
+      - 'MasterKey\\.Builder'
+    post_quantum: ok
+    nist_status: allowed
+    recommend: []
+    priority: P5
     severity: info
   - id: inv-sha384-plus
     category: hash
     patterns:
-      - "SHA-384"
-      - "SHA-512"
-      - "sha384"
-      - "sha512"
+      - "\\bSHA-384\\b"
+      - "createHash\\(\\s*['\"]sha384"
+      - "subtle\\.digest\\(\\s*['\"]SHA-384"
+      - "@noble/hashes/sha384"
+      - "(?:^|[^A-Za-z0-9_-])SHA-512(?:[^A-Za-z0-9_-]|$)"
+      - "createHash\\(\\s*['\"]sha512"
+      - "subtle\\.digest\\(\\s*['\"]SHA-512"
+      - "@noble/hashes/sha512"
     post_quantum: ok
     nist_status: allowed
     recommend: []
-    priority: P3
+    priority: P5
     severity: info

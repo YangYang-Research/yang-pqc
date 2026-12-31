@@ -76,8 +76,8 @@
     {
       "path": "packs/pqc-inventory-positive.yaml",
       "version": 1,
-      "sha384": "aacf5315f15ba36420d229507244e444d40dd51fb0d720f353c1c4a93b04ce0ac64bad4966584072924a2022d5b225d1",
-      "bytes": 1292
+      "sha384": "0d1455188eef7e4b50741d1523eba330352f4cc8d00962206306f5a28637b7090d2e8f045b948204cb7b1d5236f6e2ad",
+      "bytes": 3630
     },
     {
       "path": "packs/rfc10024-hybrid-tls.yaml",
@@ -106,14 +106,14 @@
     {
       "path": "packs/yyng-pqc-compliance.yaml",
       "version": 1,
-      "sha384": "f0fdad299f6f5d8eb388746b722ac5bf5c8e652770dc6e6a4299c8793fda8e9be6abd88d701d1f204651281499a721db",
-      "bytes": 18866
+      "sha384": "ffd90bdec9946ceaf78e702f20ec2683d60ec6effa7d3ea0c12d7296f3194a2c7de0fdb978b6e2f3440bf8b9c5d723c7",
+      "bytes": 16004
     },
     {
       "path": "playbook.yaml",
       "version": 1,
-      "sha384": "dc06069b1c1b0d9cf6b6daeffd7c370506d1483eb86a98b928a1199b6d5b94855f94d13418b56c09ed0621cb9b005c0c",
-      "bytes": 78176
+      "sha384": "a7e64c0eb251465642214d1bc90c21376ff9795470612194b0eb7687f27be065d0d248d30c2f9a5c8148c7f8267c5636",
+      "bytes": 76014
     },
     {
       "path": "replacement-matrix.yaml",

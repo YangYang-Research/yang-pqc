@@ -89,3 +89,13 @@ export function pickProjectId(fields: Record<string, string>): string | undefine
     undefined
   );
 }
+
+export function pickNewVersionOfScan(fields: Record<string, string>): string | undefined {
+  return (
+    fields.newVersionOfScan?.trim() ||
+    fields.new_version_of_scan?.trim() ||
+    fields.newVersionOfReportId?.trim() ||
+    fields.new_version_of_report_id?.trim() ||
+    undefined
+  );
+}

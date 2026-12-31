@@ -20,7 +20,7 @@ test("cnsa SHA256 pattern ignores package names like js-sha256", () => {
 });
 
 test("sha512 pattern ignores SCRAM-SHA-512 mechanism names", () => {
-  const rule = loadPolicyPack("yyng-pqc-compliance").rules.find((r) => r.id === "hash-sha512-internal");
+  const rule = loadPolicyPack("yyng-default").rules.find((r) => r.id === "inv-sha384-plus");
   assert.ok(rule);
   const pattern = rule.patterns.find((p) => p.includes("[^A-Za-z0-9_-])SHA-512"));
   assert.ok(pattern);

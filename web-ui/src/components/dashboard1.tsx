@@ -47,6 +47,7 @@ import {
   YAxis,
 } from "recharts";
 import { cn } from "cn";
+import { api, type PortfolioDashboardSummary } from "@/lib/api";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
@@ -58,16 +59,6 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -76,7 +67,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -161,6 +151,8 @@ type StatItem = {
   isPositive: boolean;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
   format: "currency" | "number";
+  hideTrend?: boolean;
+  hidePrevious?: boolean;
 };
 
 // ============================================================================
@@ -298,12 +290,6 @@ const sidebarData: SidebarData = {
     avatar: person1.avatar,
   },
 };
-
-/** Highlights for the welcome line (growth + revenue health). */
-const dashboardHighlights = {
-  signupsThisWeek: 86,
-  trialsEndingSoon: 14,
-} as const;
 
 const headerNotificationItems = [
   {
@@ -831,104 +817,57 @@ const DashboardHeader = () => {
 };
 
 // ============================================================================
-// Welcome Section
-// ============================================================================
-
-const WelcomeSection = () => {
-  const [inviteOpen, setInviteOpen] = React.useState(false);
-  const [inviteEmail, setInviteEmail] = React.useState("");
-
-  return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <p className="hidden text-sm text-muted-foreground lg:block lg:text-base">
-        <span className="font-medium text-foreground">
-          {dashboardHighlights.signupsThisWeek} signups
-        </span>{" "}
-        this week ·{" "}
-        <span className="font-medium text-foreground">
-          {dashboardHighlights.trialsEndingSoon} trials
-        </span>{" "}
-        expiring in the next 7 days
-      </p>
-
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:gap-3 lg:ml-0">
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8 gap-2 sm:h-9"
-          aria-label="Export"
-        >
-          <Download className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Export</span>
-        </Button>
-        <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-          <DialogTrigger asChild>
-            <Button
-              size="sm"
-              className="h-8 gap-2 sm:h-9"
-              aria-label="Invite user"
-            >
-              <UserPlus className="size-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Invite</span>
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Invite people</DialogTitle>
-              <DialogDescription>
-                Send an email invitation. They&apos;ll get a link to join your
-                workspace.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-2">
-              <div className="grid gap-2">
-                <Label htmlFor="dashboard-invite-email">Email</Label>
-                <Input
-                  id="dashboard-invite-email"
-                  type="email"
-                  name="invite-email"
-                  autoComplete="email"
-                  placeholder="colleague@company.com"
-                  value={inviteEmail}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setInviteEmail(e.target.value)
-                  }
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button
-                type="button"
-                onClick={() => {
-                  setInviteOpen(false);
-                  setInviteEmail("");
-                }}
-              >
-                Send invite
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      </div>
-    </div>
-  );
-};
-
-// ============================================================================
 // Stats Cards
 // ============================================================================
 
 const StatsCards = () => {
+  const [summary, setSummary] = React.useState<PortfolioDashboardSummary | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    api<{ summary: PortfolioDashboardSummary }>("/api/dashboard/summary")
+      .then((data) => {
+        if (!cancelled) setSummary(data.summary);
+      })
+      .catch(() => {
+        if (!cancelled) setSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const cards = React.useMemo((): StatItem[] => {
+    const loading = summary === null;
+    const liveStat = (
+      title: string,
+      value: number,
+      icon: StatItem["icon"],
+    ): StatItem => ({
+      title,
+      previousValue: 0,
+      value: loading ? 0 : value,
+      changePercent: 0,
+      isPositive: true,
+      icon,
+      format: "number",
+      hideTrend: true,
+      hidePrevious: true,
+    });
+    return [
+      liveStat("Projects", summary?.project_count ?? 0, Layers),
+      liveStat("Scanned projects", summary?.scanned_project_count ?? 0, BarChart3),
+      liveStat("Total scans", summary?.total_scans ?? 0, FileText),
+      liveStat("Risk findings (P1–P4)", summary?.risk_findings ?? 0, Zap),
+    ];
+  }, [summary]);
+
   return (
     <div className="grid grid-cols-2 gap-3 rounded-xl border bg-card p-4 sm:gap-4 sm:p-5 lg:grid-cols-4 lg:gap-6 lg:p-6">
-      {statsData.map((stat, index) => {
+      {cards.map((stat, index) => {
         const formatter =
           stat.format === "currency" ? currencyFormatter : numberFormatter;
+        const valueLabel = summary === null ? "—" : formatter.format(stat.value);
 
         return (
           <div key={stat.title} className="flex items-start">
@@ -939,44 +878,48 @@ const StatsCards = () => {
                   {stat.title}
                 </span>
               </div>
-              <p className="hidden text-[10px] text-muted-foreground/70 tabular-nums sm:block sm:text-xs">
-                {formatter.format(stat.previousValue)} previous month
-              </p>
+              {!stat.hidePrevious ? (
+                <p className="hidden text-[10px] text-muted-foreground/70 tabular-nums sm:block sm:text-xs">
+                  {formatter.format(stat.previousValue)} previous month
+                </p>
+              ) : null}
               <p
                 className={cn(
                   "text-xl leading-tight font-semibold tracking-tight sm:text-2xl lg:text-[28px]",
                   numericMonoClass,
                 )}
               >
-                {formatter.format(stat.value)}
+                {valueLabel}
               </p>
-              <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] sm:text-xs">
-                {stat.isPositive ? (
-                  <ArrowUpRight
-                    className="size-3 shrink-0 text-emerald-600 sm:size-3.5"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <ArrowDownRight
-                    className="size-3 shrink-0 text-red-600 sm:size-3.5"
-                    aria-hidden="true"
-                  />
-                )}
-                <span
-                  className={cn(
-                    "whitespace-nowrap tabular-nums",
-                    stat.isPositive ? "text-emerald-600" : "text-red-600",
+              {!stat.hideTrend ? (
+                <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[10px] sm:text-xs">
+                  {stat.isPositive ? (
+                    <ArrowUpRight
+                      className="size-3 shrink-0 text-emerald-600 sm:size-3.5"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ArrowDownRight
+                      className="size-3 shrink-0 text-red-600 sm:size-3.5"
+                      aria-hidden="true"
+                    />
                   )}
-                >
-                  {stat.isPositive ? "+" : "-"}
-                  {Math.round(stat.changePercent)}%
-                </span>
-                <span className="whitespace-nowrap text-muted-foreground">
-                  vs last month
-                </span>
-              </div>
+                  <span
+                    className={cn(
+                      "whitespace-nowrap tabular-nums",
+                      stat.isPositive ? "text-emerald-600" : "text-red-600",
+                    )}
+                  >
+                    {stat.isPositive ? "+" : "-"}
+                    {Math.round(stat.changePercent)}%
+                  </span>
+                  <span className="whitespace-nowrap text-muted-foreground">
+                    vs last month
+                  </span>
+                </div>
+              ) : null}
             </div>
-            {index < statsData.length - 1 && (
+            {index < cards.length - 1 && (
               <div className="mx-4 hidden h-full w-px bg-border lg:block xl:mx-6" />
             )}
           </div>
@@ -1933,7 +1876,6 @@ const DashboardContent = () => {
       tabIndex={-1}
       className="w-full flex-1 space-y-4 overflow-auto bg-background p-3 sm:space-y-6 sm:p-4 md:p-6"
     >
-      <WelcomeSection />
       <StatsCards />
       <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-stretch">
         <TotalRevenueChart />

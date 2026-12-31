@@ -55,3 +55,62 @@ test("mergeCrossPolicyFindings rolls classical-PK packs into one row", () => {
   assert.ok((merged[0]!.policies?.length ?? 0) >= 2);
   assert.equal(merged[0]!.location.path, "tls.go");
 });
+
+test("mergeCrossPolicyFindings keeps P5 inventory separate from risk on same line", () => {
+  const owners = loadRulePackOwners();
+  const loc = { path: "crypto.go", line: 12, snippet: "SHA-512 + RSA" };
+  const merged = mergeCrossPolicyFindings(
+    [
+      base({
+        rule_id: "inv-sha384-plus",
+        location: loc,
+        priority: "P5",
+        severity: "info",
+        post_quantum_impact: "ok",
+        nist_status: "allowed",
+        algorithm: "SHA-512",
+      }),
+      base({ rule_id: "nist-rsa-any", location: loc }),
+    ],
+    owners,
+  );
+  assert.equal(merged.length, 2);
+  const inv = merged.find((f) => f.rule_id === "inv-sha384-plus");
+  assert.equal(inv?.priority, "P5");
+  assert.equal(inv?.severity, "info");
+});
+
+test("mergeCrossPolicyFindings keeps P5 when ast and regex inventory hit same line", () => {
+  const owners = loadRulePackOwners();
+  const loc = { path: "pay.ts", line: 189, snippet: '"SHA-512"' };
+  const merged = mergeCrossPolicyFindings(
+    [
+      base({
+        rule_id: "ast.inv-sha384-plus",
+        location: loc,
+        priority: "P5",
+        severity: "info",
+        post_quantum_impact: "ok",
+        nist_status: "allowed",
+        policy_violations: [],
+        recommended: [],
+        algorithm: "SHA-512",
+      }),
+      base({
+        rule_id: "inv-sha384-plus",
+        location: loc,
+        priority: "P5",
+        severity: "info",
+        post_quantum_impact: "ok",
+        nist_status: "allowed",
+        policy_violations: [],
+        recommended: [],
+        algorithm: "SHA-512",
+      }),
+    ],
+    owners,
+  );
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0]!.priority, "P5");
+  assert.equal(merged[0]!.severity, "info");
+});

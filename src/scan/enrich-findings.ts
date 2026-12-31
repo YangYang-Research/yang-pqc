@@ -1,3 +1,5 @@
+import { canonicalPriorityFromFinding } from "../priority.js";
+import { applyComplianceTrackingDefaults } from "./compliance-tracking.js";
 import type { CbomFinding, CompliancePosture, PqcLabel, SourceScope } from "../types.js";
 import { derivePqcLabel, complianceTierForFinding } from "./pqc-label.js";
 import { playbookForRule } from "./playbook.js";
@@ -14,14 +16,16 @@ export interface EnrichFindingsOpts {
 }
 
 export function enrichFinding(f: CbomFinding, config?: YangPqcScanConfig): CbomFinding {
+  f = applyComplianceTrackingDefaults(f);
+  const priority = canonicalPriorityFromFinding(f);
   const source_scope = scopeForFinding(f, config);
-  const withPosture = { ...f, source_scope };
+  const withPosture = { ...f, source_scope, priority };
   const compliance_posture = compliancePostureForFinding(withPosture);
   const pqc_label = derivePqcLabel({ ...withPosture, compliance_posture });
   const compliance_tier = complianceTierForFinding(withPosture) ?? complianceTierLabel(compliance_posture);
   const playbook = playbookForRule(f.rule_id);
   return {
-    ...f,
+    ...withPosture,
     source_scope,
     pqc_label,
     compliance_posture,
@@ -41,7 +45,7 @@ export function enrichFindings(
 }
 
 export function buildScanSummary(findings: CbomFinding[]): ScanSummary {
-  const by_priority = { P1: 0, P2: 0, P3: 0 };
+  const by_priority = { P1: 0, P2: 0, P3: 0, P4: 0, P5: 0 };
   const by_source = { code: 0, dependency: 0, config: 0, cert: 0 };
   const by_pqc_label: Partial<Record<PqcLabel, number>> = {};
   const by_source_scope: Partial<Record<SourceScope, number>> = {};

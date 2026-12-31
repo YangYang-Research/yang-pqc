@@ -1,44 +1,24 @@
 import { formatLocationUnderScanRoot } from "../scan/scan-root.js";
-import type { CbomFinding, FindingBaselineAnnotation, Priority, Severity } from "../types.js";
+import { formatSeverityForTerminal } from "../owasp-severity-tone.js";
+import type { CbomFinding, FindingBaselineAnnotation, Priority } from "../types.js";
 
 const COLOR =
   process.stderr.isTTY && !process.env.NO_COLOR
     ? {
         reset: "\x1b[0m",
-        bold: "\x1b[1m",
-        dim: "\x1b[2m",
-        red: "\x1b[31m",
         green: "\x1b[32m",
-        yellow: "\x1b[33m",
-        cyan: "\x1b[36m",
+        red: "\x1b[31m",
       }
     : null;
 
-function colorSeverity(severity: string): string {
-  if (!COLOR) return severity;
-  switch (severity as Severity) {
-    case "critical":
-      return `${COLOR.red}${COLOR.bold}${severity}${COLOR.reset}`;
-    case "high":
-      return `${COLOR.red}${severity}${COLOR.reset}`;
-    case "medium":
-      return `${COLOR.yellow}${severity}${COLOR.reset}`;
-    case "low":
-      return `${COLOR.dim}${severity}${COLOR.reset}`;
-    case "info":
-      return `${COLOR.cyan}${severity}${COLOR.reset}`;
-    default:
-      return severity;
-  }
-}
-
-const PRI_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2 };
+const PRI_RANK: Record<Priority, number> = { P1: 0, P2: 1, P3: 2, P4: 3, P5: 4 };
 const SEV_RANK: Record<string, number> = {
   critical: 0,
   high: 1,
   medium: 2,
   low: 3,
   info: 4,
+  none: 4,
 };
 
 function clip(text: string, maxWidth: number): string {
@@ -238,7 +218,7 @@ export function formatVerifyFindingsTable(
     return (
       indent +
       padRow(row, widths, (col, plain) => {
-        if (col === VERIFY_SEVERITY_COL) return colorSeverity(plain);
+        if (col === VERIFY_SEVERITY_COL) return formatSeverityForTerminal(plain);
         if (col === VERIFY_BASELINE_COL) return colorBaselineMark(inBaseline);
         return plain;
       })
@@ -279,7 +259,11 @@ export function formatFindingsTable(
   const header = indent + padRow([...headers], widths);
   const rule = indent + widths.map((w) => "─".repeat(w)).join("──");
   const body = data.map(
-    (row) => indent + padRow(row, widths, (col, plain) => (col === SEVERITY_COL ? colorSeverity(plain) : plain)),
+    (row) =>
+      indent +
+      padRow(row, widths, (col, plain) =>
+        col === SEVERITY_COL ? formatSeverityForTerminal(plain) : plain,
+      ),
   );
   const lines = [header, rule, ...body];
   if (omitted > 0) {

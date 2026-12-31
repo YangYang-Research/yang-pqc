@@ -1,6 +1,6 @@
-import { ImportCbomForm } from "@/components/import-cbom-form";
 import type { ProjectRow } from "@/lib/api";
 import { storeProjectId } from "@/lib/project-storage";
+import { ImportProjectBody } from "@/components/import-project-body";
 import {
   Card,
   CardContent,
@@ -58,7 +58,7 @@ export function ImportPanel({
             </Select>
           </Field>
         </FieldGroup>
-        <ImportCbomForm
+        <ImportProjectBody
           key={projectId}
           projectId={projectId}
           fieldIdPrefix="import-page"

@@ -9,6 +9,8 @@ import { DashboardView } from "@/components/dashboard-view";
 import { ProjectScansPanel } from "@/components/project-scans-panel";
 import { ScanDetailPanel } from "@/components/scan-detail-panel";
 import { ProjectsPanel } from "@/components/projects-panel";
+import { WorkspaceScansPanel } from "@/components/workspace-scans-panel";
+import { PoliciesPanel } from "@/components/policies-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -19,16 +21,42 @@ import {
 } from "@/lib/sidebar-data";
 import { pathnameForTab, tabFromPathname } from "@/lib/dashboard-nav";
 import { projectIdFromRoute } from "@/lib/project-paths";
-import { api, type ApiKeyRow, type ProjectRow } from "@/lib/api";
+import { api, type ApiKeyRow, type ProjectRow, type ServerRuntime } from "@/lib/api";
 import { loadStoredProjectId, storeProjectId } from "@/lib/project-storage";
+import {
+  ChangePasswordDialog,
+  type AuthProfile,
+} from "@/components/change-password-dialog";
+import { UsersPanel } from "@/components/users-panel";
+import { DebugRoleSwitch } from "@/components/debug-role-switch";
+import {
+  clearDebugRoleOverride,
+  loadStoredDebugRole,
+  setDebugRoleHeaderEnabled,
+  setDebugRoleOverride,
+} from "@/lib/debug-role";
+import {
+  canAccessApiKeys,
+  canAccessUserAdmin,
+  canWriteWorkspace,
+  type WorkspaceRole,
+} from "@/lib/workspace-role";
 
 function DashboardShell({
-  username,
+  auth,
+  debugRoleSwitch,
+  appVersion,
+  onAuthChange,
   onLoggedOut,
 }: {
-  username: string;
+  auth: AuthProfile;
+  debugRoleSwitch: boolean;
+  appVersion: string | null;
+  onAuthChange: (profile: AuthProfile) => void;
   onLoggedOut: () => void;
 }) {
+  const username = auth.username;
+  const canWrite = canWriteWorkspace(auth.role);
   const location = useLocation();
   const navigate = useNavigate();
   const tab = tabFromPathname(location.pathname) ?? "dashboard";
@@ -36,22 +64,32 @@ function DashboardShell({
   const [projectId, setProjectId] = useState<string | null>(null);
   const [keys, setKeys] = useState<ApiKeyRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordForced, setPasswordForced] = useState(auth.must_change_password);
 
-  const activeProject = useMemo(
-    () => projects.find((p) => p.id === projectId) ?? null,
-    [projects, projectId],
-  );
+  useEffect(() => {
+    if (auth.must_change_password) {
+      setPasswordForced(true);
+      setPasswordOpen(true);
+    }
+  }, [auth.must_change_password]);
 
   const sidebarData = useMemo(
     () => ({
-      ...buildSidebarData(projects.length > 0),
-      user: shellUser(username),
+      ...buildSidebarData(projects.length > 0, auth.role, appVersion),
+      user: shellUser(username, auth.role),
     }),
-    [projects.length, username],
+    [appVersion, auth.role, projects.length, username],
   );
 
   const activeLabel = NAV_LABEL[tab];
-  const projectScoped = tab !== "projects" && tab !== "dashboard";
+  const projectScoped =
+    tab !== "projects" &&
+    tab !== "dashboard" &&
+    tab !== "scans" &&
+    tab !== "policies" &&
+    tab !== "api-keys" &&
+    tab !== "users";
   const showHeaderProjectSelect = projectScoped && tab !== "import";
 
   const refreshProjects = useCallback(async () => {
@@ -76,8 +114,10 @@ function DashboardShell({
 
   useEffect(() => {
     refreshProjects().catch((e) => setError(e.message));
-    refreshKeys().catch(() => {});
-  }, [refreshProjects, refreshKeys]);
+    if (canAccessApiKeys(auth.role)) {
+      refreshKeys().catch(() => {});
+    }
+  }, [auth.role, refreshProjects, refreshKeys]);
 
   useEffect(() => {
     if (projectId) storeProjectId(projectId);
@@ -89,6 +129,7 @@ function DashboardShell({
   }, [routeProjectId]);
 
   return (
+    <>
     <ApplicationShell1
       data={sidebarData}
       active={activeLabel}
@@ -96,19 +137,37 @@ function DashboardShell({
         const next = TAB_BY_LABEL[label];
         if (next) navigate(pathnameForTab(next));
       }}
+      onAccount={() => {
+        setPasswordForced(false);
+        setPasswordOpen(true);
+      }}
       onLogout={() =>
         api("/api/auth/logout", { method: "POST" }).then(() => {
+          clearDebugRoleOverride();
           onLoggedOut();
           navigate("/", { replace: true });
         })
       }
       headerExtra={
-        showHeaderProjectSelect ? (
-          <ActiveProjectSelect
-            projects={projects}
-            projectId={projectId}
-            onProjectId={setProjectId}
-          />
+        debugRoleSwitch || showHeaderProjectSelect ? (
+          <>
+            {debugRoleSwitch ? (
+              <DebugRoleSwitch
+                role={auth.role}
+                onRole={(role: WorkspaceRole) => {
+                  setDebugRoleOverride(role);
+                  onAuthChange({ ...auth, role });
+                }}
+              />
+            ) : null}
+            {showHeaderProjectSelect ? (
+              <ActiveProjectSelect
+                projects={projects}
+                projectId={projectId}
+                onProjectId={setProjectId}
+              />
+            ) : null}
+          </>
         ) : null
       }
     >
@@ -122,22 +181,39 @@ function DashboardShell({
         <Route path="/" element={<DashboardView />} />
         <Route
           path="/projects"
-          element={<ProjectsPanel projects={projects} onRefresh={refreshProjects} />}
+          element={
+            <ProjectsPanel
+              projects={projects}
+              onRefresh={refreshProjects}
+              readOnly={!canWrite}
+            />
+          }
         />
         <Route
+          path="/scans"
+          element={<WorkspaceScansPanel projects={projects} />}
+        />
+        <Route path="/policies" element={<PoliciesPanel />} />
+        <Route
           path="/projects/:projectId/scan/:scanId"
-          element={<ScanDetailPanel projects={projects} />}
+          element={<ScanDetailPanel projects={projects} readOnly={!canWrite} />}
         />
         <Route
           path="/projects/:projectId"
           element={
-            <ProjectScansPanel projects={projects} onProjectsChange={refreshProjects} />
+            <ProjectScansPanel
+              projects={projects}
+              onProjectsChange={refreshProjects}
+              readOnly={!canWrite}
+            />
           }
         />
         <Route
           path="/import"
           element={
-            projects.length > 0 && projectId ? (
+            !canWrite ? (
+              <Navigate to="/" replace />
+            ) : projects.length > 0 && projectId ? (
               <ImportPanel
                 projects={projects}
                 projectId={projectId}
@@ -155,40 +231,82 @@ function DashboardShell({
           }
         />
         <Route
+          path="/users"
+          element={
+            canAccessUserAdmin(auth.role) ? (
+              <UsersPanel />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
           path="/api-key"
           element={
-            projectId && activeProject ? (
-              <ApiKeysPanel
-                projectId={projectId}
-                projectName={activeProject.name}
-                keys={keys}
-                onChange={refreshKeys}
-              />
+            canAccessApiKeys(auth.role) ? (
+              <ApiKeysPanel keys={keys} onChange={refreshKeys} />
             ) : (
-              <Alert>
-                <AlertTitle>No project</AlertTitle>
-                <AlertDescription>Create a project before adding API keys.</AlertDescription>
-              </Alert>
+              <Navigate to="/" replace />
             )
           }
         />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </ApplicationShell1>
+    <ChangePasswordDialog
+      open={passwordOpen}
+      onOpenChange={setPasswordOpen}
+      forced={passwordForced}
+      onSuccess={(profile) => {
+        onAuthChange(profile);
+        setPasswordForced(false);
+      }}
+    />
+    </>
   );
 }
 
 export function App() {
-  const [user, setUser] = useState<string | null>(null);
+  const [auth, setAuth] = useState<AuthProfile | null>(null);
+  const [debugRoleSwitch, setDebugRoleSwitch] = useState(false);
+  const [appVersion, setAppVersion] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    api<{ username: string }>("/api/auth/me")
-      .then((d) => setUser(d.username))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+    (async () => {
+      try {
+        let debug = false;
+        try {
+          const runtime = await api<ServerRuntime>("/api/server/runtime");
+          debug = runtime.debugRoleSwitch === true;
+          if (!cancelled && typeof runtime.version === "string" && runtime.version) {
+            setAppVersion(runtime.version);
+          }
+        } catch {
+          debug = false;
+        }
+        if (!cancelled) setDebugRoleSwitch(debug);
+        setDebugRoleHeaderEnabled(debug);
+        if (debug) {
+          const stored = loadStoredDebugRole();
+          if (stored) setDebugRoleOverride(stored);
+        } else {
+          clearDebugRoleOverride();
+        }
+        const profile = await api<AuthProfile>("/api/auth/me");
+        if (!cancelled) setAuth(profile);
+      } catch {
+        if (!cancelled) setAuth(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   if (loading) {
@@ -200,11 +318,11 @@ export function App() {
     );
   }
 
-  if (!user) {
+  if (!auth) {
     return (
       <LoginView
-        onOk={(u) => {
-          setUser(u);
+        onOk={(profile) => {
+          setAuth(profile);
           const path = location.pathname.replace(/\/+$/, "") || "/";
           navigate(tabFromPathname(path) !== null ? path : "/", { replace: true });
         }}
@@ -214,9 +332,13 @@ export function App() {
 
   return (
     <DashboardShell
-      username={user}
+      auth={auth}
+      debugRoleSwitch={debugRoleSwitch}
+      appVersion={appVersion}
+      onAuthChange={setAuth}
       onLoggedOut={() => {
-        setUser(null);
+        clearDebugRoleOverride();
+        setAuth(null);
       }}
     />
   );

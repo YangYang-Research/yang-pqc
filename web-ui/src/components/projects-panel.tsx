@@ -58,9 +58,11 @@ import { Textarea } from "@/components/ui/textarea";
 export function ProjectsPanel({
   projects,
   onRefresh,
+  readOnly = false,
 }: {
   projects: ProjectRow[];
   onRefresh: () => Promise<void>;
+  readOnly?: boolean;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -101,7 +103,7 @@ export function ProjectsPanel({
             Organize CBOM scans by product or repository.
           </CardDescription>
         </div>
-        <CreateProjectDialog onCreated={async () => onRefresh()} />
+        {readOnly ? null : <CreateProjectDialog onCreated={async () => onRefresh()} />}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <TableListToolbar
@@ -145,7 +147,9 @@ export function ProjectsPanel({
                   {formatDateTime(p.created_at)}
                 </TableCell>
                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                  <ProjectRowActions project={p} onRefresh={onRefresh} />
+                  {readOnly ? null : (
+                    <ProjectRowActions project={p} onRefresh={onRefresh} />
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -153,9 +157,11 @@ export function ProjectsPanel({
               <TableRow>
                 <TableCell colSpan={5} className="h-32 text-center">
                   <p className="text-muted-foreground">No projects yet.</p>
-                  <div className="mt-4 flex justify-center">
-                    <CreateProjectDialog onCreated={async () => onRefresh()} />
-                  </div>
+                  {readOnly ? null : (
+                    <div className="mt-4 flex justify-center">
+                      <CreateProjectDialog onCreated={async () => onRefresh()} />
+                    </div>
+                  )}
                 </TableCell>
               </TableRow>
             )}

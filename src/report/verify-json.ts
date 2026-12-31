@@ -29,12 +29,12 @@ export function buildVerifyResult(
     };
   });
   return {
-    schema_version: 1,
+    schema_version: 2,
     report_kind: "verify",
     tool: scan.tool,
     scanned_at: scan.scanned_at,
     duration_ms: scan.duration_ms,
-    root: scan.root,
+    target: scan.target,
     policy_pack: scan.policy_pack,
     baseline_file: opts.baselineFile,
     status: opts.status,

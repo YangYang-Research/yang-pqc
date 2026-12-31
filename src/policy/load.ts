@@ -47,6 +47,21 @@ export const YYNG_DEFAULT_PACK = "yyng-default";
 
 const DEFAULT_BASE_PACK = "yyng-pqc-compliance";
 
+/** Removed from packs; stale `~/.yang-pqc/policy` copies must not shadow `inv-*` inventory. */
+export const DEPRECATED_POLICY_RULE_IDS = new Set([
+  "hash-sha384-ok",
+  "hash-sha512-internal",
+  "hs384-ok",
+  "ml-dsa-ok",
+  "ml-kem-768-ok",
+  "aes-256-gcm-ok",
+  "chacha20-symmetric",
+  "tls-pq-hybrid-signals-ok",
+  "jwt-hs512",
+  "mobile-swift-cryptokit-import",
+  "mobile-androidx-security",
+]);
+
 /** Legacy CLI/config id → `yyng-default`. */
 export function normalizePolicyPackId(packId: string): string {
   const normalized = packId.replace(/\.yaml$/, "");
@@ -105,6 +120,7 @@ export function loadPolicyPack(packId: string): { packId: string; rules: PolicyR
   const byId = new Map<string, PolicyRule>();
   for (const rawRule of raw) {
     const rule = rawRule as PolicyRule & { quantum?: PostQuantumImpact };
+    if (DEPRECATED_POLICY_RULE_IDS.has(rule.id)) continue;
     if (!rule.patterns?.length) continue;
     const post_quantum = rule.post_quantum ?? rule.quantum;
     if (!post_quantum) continue;

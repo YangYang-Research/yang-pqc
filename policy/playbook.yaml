@@ -8,14 +8,6 @@ entries:
       - Re-run yang-pqc scan and confirm finding count drops
     agent_prompt: You are remediating PQ policy rule aes-128-192-weak. For each hit, propose a minimal safe change, mention
       AES-256-GCM, and note test/rollback steps.
-  aes-256-gcm-ok:
-    summary: "Remediate aes-256-gcm-ok (symmetric): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `aes-256-gcm-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule aes-256-gcm-ok. For each hit, propose a minimal safe change, mention
-      see policy recommend[], and note test/rollback steps.
   aes-256-non-aead:
     summary: "Remediate aes-256-non-aead (symmetric): grover_weakened, NIST transition. Prefer: AES-256-GCM."
     steps:
@@ -176,14 +168,6 @@ entries:
       - Re-run yang-pqc scan and confirm finding count drops
     agent_prompt: You are remediating PQ policy rule camellia-symmetric. For each hit, propose a minimal safe change,
       mention AES-256-GCM, and note test/rollback steps.
-  chacha20-symmetric:
-    summary: "Remediate chacha20-symmetric (symmetric): ok, NIST allowed. Prefer: ChaCha20-Poly1305."
-    steps:
-      - Find all scan hits for rule `chacha20-symmetric`
-      - "Apply remediation: ChaCha20-Poly1305"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule chacha20-symmetric. For each hit, propose a minimal safe change,
-      mention ChaCha20-Poly1305, and note test/rollback steps.
   cnsa-aes-not-256:
     summary: "Remediate cnsa-aes-not-256 (symmetric): grover_weakened, NIST disallowed. Prefer: AES-256-GCM."
     steps:
@@ -373,22 +357,6 @@ entries:
       - Re-run yang-pqc scan and confirm finding count drops
     agent_prompt: You are remediating PQ policy rule hash-sha256-internal. For each hit, propose a minimal safe change,
       mention SHA-384, and note test/rollback steps.
-  hash-sha384-ok:
-    summary: "Remediate hash-sha384-ok (hash): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `hash-sha384-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule hash-sha384-ok. For each hit, propose a minimal safe change, mention
-      see policy recommend[], and note test/rollback steps.
-  hash-sha512-internal:
-    summary: "Remediate hash-sha512-internal (hash): ok, NIST allowed. Prefer: SHA-384; SHA-512."
-    steps:
-      - Find all scan hits for rule `hash-sha512-internal`
-      - "Apply remediation: SHA-384, SHA-512"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule hash-sha512-internal. For each hit, propose a minimal safe change,
-      mention SHA-384, SHA-512, and note test/rollback steps.
   hmac-sha256-internal:
     summary: "Remediate hmac-sha256-internal (mac): grover_weakened, NIST allowed. Prefer: HMAC-SHA-384."
     steps:
@@ -397,17 +365,6 @@ entries:
       - Re-run yang-pqc scan and confirm finding count drops
     agent_prompt: You are remediating PQ policy rule hmac-sha256-internal. For each hit, propose a minimal safe change,
       mention HMAC-SHA-384, and note test/rollback steps.
-  hs384-ok:
-    summary: "Remediate hs384-ok (jwt): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `hs384-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    stacks:
-      go: golang-jwt signing method migration
-      java: jjwt / Nimbus JOSE algorithms
-    agent_prompt: You are remediating PQ policy rule hs384-ok. For each hit, propose a minimal safe change, mention see
-      policy recommend[], and note test/rollback steps.
   infra-apache-sslv3:
     summary: "Remediate infra-apache-sslv3 (tls): classical_weak, NIST disallowed. Prefer: [object Object]."
     steps:
@@ -539,6 +496,30 @@ entries:
       go: golang.org/x/crypto/ssh Config
     agent_prompt: You are remediating PQ policy rule infra-ssh-pq-kex. For each hit, propose a minimal safe change, mention
       see policy recommend[], and note test/rollback steps.
+  inv-aes-256-gcm:
+    summary: "PQ inventory inv-aes-256-gcm (symmetric): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-aes-256-gcm`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-aes-256-gcm. Summarize where it appears; do
+      not suggest removal unless policy regresses.
+  inv-chacha20-poly1305:
+    summary: "PQ inventory inv-chacha20-poly1305 (symmetric): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-chacha20-poly1305`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-chacha20-poly1305. Summarize where it
+      appears; do not suggest removal unless policy regresses.
+  inv-hmac-sha384-plus:
+    summary: "PQ inventory inv-hmac-sha384-plus (mac): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-hmac-sha384-plus`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-hmac-sha384-plus. Summarize where it
+      appears; do not suggest removal unless policy regresses.
   inv-hs384:
     summary: "Remediate inv-hs384 (jwt): ok, NIST allowed. Prefer: organizational PQ baseline."
     steps:
@@ -550,6 +531,17 @@ entries:
       java: jjwt / Nimbus JOSE algorithms
     agent_prompt: You are remediating PQ policy rule inv-hs384. For each hit, propose a minimal safe change, mention see
       policy recommend[], and note test/rollback steps.
+  inv-hs512:
+    summary: "PQ inventory inv-hs512 (jwt): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-hs512`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    stacks:
+      go: golang-jwt signing method migration
+      java: jjwt / Nimbus JOSE algorithms
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-hs512. Summarize where it appears; do not
+      suggest removal unless policy regresses.
   inv-hybrid-tls:
     summary: "Remediate inv-hybrid-tls (tls): ok, NIST allowed. Prefer: organizational PQ baseline."
     steps:
@@ -566,6 +558,14 @@ entries:
       java: java.security jdk.tls.* and cipher suites
     agent_prompt: You are remediating PQ policy rule inv-hybrid-tls. For each hit, propose a minimal safe change, mention
       see policy recommend[], and note test/rollback steps.
+  inv-kdf-sha384-plus:
+    summary: "PQ inventory inv-kdf-sha384-plus (kdf): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-kdf-sha384-plus`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-kdf-sha384-plus. Summarize where it appears;
+      do not suggest removal unless policy regresses.
   inv-ml-dsa:
     summary: "Remediate inv-ml-dsa (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
     steps:
@@ -584,6 +584,32 @@ entries:
       - Verify deployment is intentional
       - Document hybrid vs pure PQ usage
     agent_prompt: Confirm ML-KEM usage is production-intended and list dependent services.
+  inv-mobile-androidx-security:
+    summary: "PQ inventory inv-mobile-androidx-security (crypto_lib): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-mobile-androidx-security`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-mobile-androidx-security. Summarize where it
+      appears; do not suggest removal unless policy regresses.
+  inv-mobile-swift-cryptokit:
+    summary: "PQ inventory inv-mobile-swift-cryptokit (crypto_lib): ok, NIST allowed. No remediation."
+    steps:
+      - List scan hits for inventory rule `inv-mobile-swift-cryptokit`
+      - Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms
+      - Re-run scan after crypto changes to refresh inventory
+    stacks:
+      go: crypto/tls and x/crypto upgrades
+      java: BC-FIPS / JVM provider swaps
+      nginx: openssl-linked binary rebuild
+      envoy: BoringSSL / AWS-LC build flags
+    agent_prompt: You are documenting PQ-compliant usage for inventory rule inv-mobile-swift-cryptokit. Summarize where it
+      appears; do not suggest removal unless policy regresses.
   inv-sha384-plus:
     summary: "Remediate inv-sha384-plus (hash): ok, NIST allowed. Prefer: organizational PQ baseline."
     steps:
@@ -663,17 +689,6 @@ entries:
       go: Use golang-jwt with RS256/EdDSA; plan ML-DSA when library supports
       java: "jjwt / Nimbus: migrate to EC or RSA; track PQ JOSE drafts"
     agent_prompt: Refactor JWT issuance from HS256 to asymmetric algorithms with key rotation steps.
-  jwt-hs512:
-    summary: "Remediate jwt-hs512 (jwt): ok, NIST allowed. Prefer: HS384; HS512."
-    steps:
-      - Find all scan hits for rule `jwt-hs512`
-      - "Apply remediation: HS384, HS512"
-      - Re-run yang-pqc scan and confirm finding count drops
-    stacks:
-      go: golang-jwt signing method migration
-      java: jjwt / Nimbus JOSE algorithms
-    agent_prompt: You are remediating PQ policy rule jwt-hs512. For each hit, propose a minimal safe change, mention HS384,
-      HS512, and note test/rollback steps.
   jwt-jwe-key-management:
     summary: "Remediate jwt-jwe-key-management (jwt): shor_broken, NIST transition. Prefer: ML-KEM-768; AES-256-GCM; HS384
       for JWE where applicable."
@@ -821,30 +836,6 @@ entries:
       - Re-run yang-pqc scan and confirm finding count drops
     agent_prompt: You are remediating PQ policy rule md5-sha1. For each hit, propose a minimal safe change, mention SHA-384,
       and note test/rollback steps.
-  ml-dsa-ok:
-    summary: "Remediate ml-dsa-ok (asymmetric_sig): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `ml-dsa-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    stacks:
-      java: KeyStore / jdk.tls and certificate tooling
-      alb: ACM certificate reissue
-      go: crypto/x509 and cert management
-    agent_prompt: You are remediating PQ policy rule ml-dsa-ok. For each hit, propose a minimal safe change, mention see
-      policy recommend[], and note test/rollback steps.
-  ml-kem-768-ok:
-    summary: "Remediate ml-kem-768-ok (asymmetric_kem): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `ml-kem-768-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    stacks:
-      java: KeyStore / jdk.tls and certificate tooling
-      alb: ACM certificate reissue
-      go: crypto/x509 and cert management
-    agent_prompt: You are remediating PQ policy rule ml-kem-768-ok. For each hit, propose a minimal safe change, mention see
-      policy recommend[], and note test/rollback steps.
   ml-kem-non-default-param:
     summary: "Remediate ml-kem-non-default-param (asymmetric_kem): ok, NIST allowed. Prefer: ML-KEM-768."
     steps:
@@ -857,23 +848,6 @@ entries:
       go: crypto/x509 and cert management
     agent_prompt: You are remediating PQ policy rule ml-kem-non-default-param. For each hit, propose a minimal safe change,
       mention ML-KEM-768, and note test/rollback steps.
-  mobile-androidx-security:
-    summary: "Remediate mobile-androidx-security (kdf): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `mobile-androidx-security`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule mobile-androidx-security. For each hit, propose a minimal safe change,
-      mention see policy recommend[], and note test/rollback steps.
-  mobile-swift-cryptokit-import:
-    summary: "Remediate mobile-swift-cryptokit-import (hash): ok, NIST allowed. Prefer: Prefer platform PQ/hybrid TLS and
-      asymmetric APIs for new work."
-    steps:
-      - Find all scan hits for rule `mobile-swift-cryptokit-import`
-      - "Apply remediation: Prefer platform PQ/hybrid TLS and asymmetric APIs for new work"
-      - Re-run yang-pqc scan and confirm finding count drops
-    agent_prompt: You are remediating PQ policy rule mobile-swift-cryptokit-import. For each hit, propose a minimal safe
-      change, mention Prefer platform PQ/hybrid TLS and asymmetric APIs for new work, and note test/rollback steps.
   moz-prefer-13:
     summary: "Remediate moz-prefer-13 (tls): classical_weak, NIST transition. Prefer: Prefer TLS 1.3."
     steps:
@@ -1379,22 +1353,6 @@ entries:
       - Keep endpoint on PQ TLS pilot list
       - Validate clients support hybrid
     agent_prompt: Confirm hybrid PQ TLS is intentional and list dependent client populations.
-  tls-pq-hybrid-signals-ok:
-    summary: "Remediate tls-pq-hybrid-signals-ok (tls): ok, NIST allowed. Prefer: organizational PQ baseline."
-    steps:
-      - Find all scan hits for rule `tls-pq-hybrid-signals-ok`
-      - "Apply remediation: see policy recommend[]"
-      - Re-run yang-pqc scan and confirm finding count drops
-    stacks:
-      nginx: Review ssl_protocols and ssl_ciphers
-      apache: Review SSLProtocol and SSLCipherSuite
-      envoy: Review transport_socket tls_params
-      caddy: Review tls / protocols blocks
-      alb: Upgrade ELB/CloudFront security policy
-      go: crypto/tls Config MinVersion and CipherSuites
-      java: java.security jdk.tls.* and cipher suites
-    agent_prompt: You are remediating PQ policy rule tls-pq-hybrid-signals-ok. For each hit, propose a minimal safe change,
-      mention see policy recommend[], and note test/rollback steps.
   tls-pq-offer-handshake-failed:
     summary: PQ TLS offer handshake failed
     steps:

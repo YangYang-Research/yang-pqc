@@ -10,13 +10,15 @@ export function readTlsProbeFromSocket(socket: TLSSocket): TlsProbeResult {
   const cert = socket.getPeerX509Certificate();
   let certKeyType = "";
   let certBits: number | undefined;
+  let certNamedCurve: string | undefined;
   let certSubject = "";
   if (cert) {
     certSubject = cert.subject;
     certKeyType = cert.publicKey.asymmetricKeyType ?? "";
     certBits = cert.publicKey.asymmetricKeyDetails?.modulusLength;
+    certNamedCurve = cert.publicKey.asymmetricKeyDetails?.namedCurve;
   }
-  return { protocol, cipher, certSubject, certKeyType, certBits };
+  return { protocol, cipher, certSubject, certKeyType, certBits, certNamedCurve };
 }
 
 export function upgradeSocketToTls(

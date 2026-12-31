@@ -37,6 +37,7 @@ import { scanUsage } from "./cli/scan-cmd.js";
 import { baselineUsage } from "./cli/baseline-cmd.js";
 import { verifyUsage } from "./cli/verify-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
+import { probeScanTargetLabel } from "./cli/probe-target.js";
 import { collectScanUrls } from "./cli/url-flags.js";
 import { isWebHttpsUrl, resolveSshUrls, tlsUrlsOnly } from "./scan/remote-urls.js";
 import {
@@ -62,6 +63,7 @@ import { rootUsage } from "./cli/root-usage.js";
 import { parseWebPort, webUsage } from "./cli/web-cmd.js";
 import { clearWebProjectsAndScans, resetWebDb } from "./web/db.js";
 import { startWebServer } from "./web/server.js";
+import { startWebDebugUi } from "./web/web-ui-debug.js";
 import {
   assertOutputExtension,
   parseScanFormat,
@@ -181,19 +183,6 @@ function hasStandaloneProbes(
     Boolean(probes.tlsLogPath) ||
     Boolean(probes.auditLocalKeys)
   );
-}
-
-function probeTargetBannerLabel(
-  urlInputs: string[],
-  probes: {
-    tlsLogPath?: string;
-    auditLocalKeys?: boolean;
-  },
-): string {
-  if (urlInputs.length) return urlInputs.join(", ");
-  if (probes.tlsLogPath) return probes.tlsLogPath;
-  if (probes.auditLocalKeys) return "~/.ssh (local audit)";
-  return "remote probes";
 }
 
 function reportTargetForProbeOnly(
@@ -381,7 +370,7 @@ async function main(): Promise<void> {
       if (eligible.length === 0) {
         throw new Error(
           "No eligible findings in this CBOM report. Set finding `status` in the CBOM before building a baseline — " +
-            "include at least one of: resolved, accepted_risk, false_positive " +
+            "include at least one of: resolved, accepted_risk, false_positive, compliant " +
             "(open and in_progress are not included). " +
             "Or upload the CBOM in Yang Studio to review findings and publish a baseline quickly.",
         );
@@ -389,7 +378,7 @@ async function main(): Promise<void> {
       writeBaseline(outResolved, report.policy_pack, eligible);
       const skipNote =
         skipped > 0
-          ? ` (${skipped} skipped — only resolved, accepted risk, false positive)`
+          ? ` (${skipped} skipped — only resolved, accepted risk, false positive, compliant)`
           : "";
       console.log(
         `Wrote baseline with ${eligible.length} findings (policy ${report.policy_pack})${skipNote} to ${outResolved}`,
@@ -446,7 +435,7 @@ async function main(): Promise<void> {
       version: currentVersion(),
       workingFolder: bannerWorkspaceFolder(),
       ...(probeOnly
-        ? { url: probeTargetBannerLabel(tlsUrls, verifyProbes) }
+        ? { url: probeScanTargetLabel(tlsUrls, verifyProbes) }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
       baseline: formatBannerWorkspaceRelativePath(baselineResolved),
       policy: baseline.policy,
@@ -472,6 +461,9 @@ async function main(): Promise<void> {
         maxDepth,
         excludeGlobs,
         filesystemScan,
+        reportUrl: hasStandaloneProbes(tlsUrls, verifyProbes)
+          ? probeScanTargetLabel(tlsUrls, verifyProbes)
+          : null,
         gitSource,
         reporter,
         ...probeScanOptions(flags),
@@ -587,7 +579,7 @@ async function main(): Promise<void> {
       version: currentVersion(),
       workingFolder: bannerWorkspaceFolder(),
       ...(probeOnly
-        ? { url: probeTargetBannerLabel(tlsUrls, probes) }
+        ? { url: probeScanTargetLabel(tlsUrls, probes) }
         : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
       policy,
       repo,
@@ -612,6 +604,9 @@ async function main(): Promise<void> {
         maxDepth,
         excludeGlobs,
         filesystemScan,
+        reportUrl: hasStandaloneProbes(tlsUrls, probes)
+          ? probeScanTargetLabel(tlsUrls, probes)
+          : null,
         gitSource,
         reporter,
         ...probes,
@@ -668,6 +663,7 @@ async function main(): Promise<void> {
     }
     try {
       const port = parseWebPort(flags);
+      const webDebug = flags.get("debug") === true;
       if (flags.get("reset") === true) {
         const removed = resetWebDb();
         if (removed) console.log("Removed web database (fresh workspace).");
@@ -675,16 +671,23 @@ async function main(): Promise<void> {
         const cleared = clearWebProjectsAndScans();
         if (cleared) console.log("Cleared projects and scans from web database.");
       }
-      const handle = await startWebServer(port);
+      let stopUiWatch: (() => void) | undefined;
+      if (webDebug) {
+        const dbg = (msg: string) => console.error(`[web:debug] ${msg}`);
+        stopUiWatch = await startWebDebugUi(dbg);
+        dbg("API request logging on; hard-refresh browser after UI rebuild");
+      }
+      const handle = await startWebServer(port, process.cwd(), { debug: webDebug });
       printCliBanner("root");
       console.log(`yang-pqc web listening on http://127.0.0.1:${handle.port}`);
       console.log(`SQLite: ${handle.dbPath}`);
-      console.log("Login: admin / 1  (change password in a future release)");
+      if (webDebug) console.error("[web:debug] mode on (--debug)");
       console.log("Press Ctrl+C to stop.");
       await new Promise<void>((resolve) => {
         process.on("SIGINT", () => resolve());
         process.on("SIGTERM", () => resolve());
       });
+      stopUiWatch?.();
       await handle.close();
     } catch (err) {
       console.error(err instanceof Error ? err.message : String(err));

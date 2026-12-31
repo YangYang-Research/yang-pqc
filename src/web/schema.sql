@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS ypqc_local_users (
   id TEXT PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  must_change_password INTEGER NOT NULL DEFAULT 0,
+  role TEXT NOT NULL DEFAULT 'viewer' CHECK (role IN ('admin', 'maintainer', 'viewer')),
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -37,11 +39,13 @@ CREATE TABLE IF NOT EXISTS ypqc_api_keys (
 CREATE TABLE IF NOT EXISTS ypqc_cbom_reports (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES ypqc_projects(id) ON DELETE CASCADE,
+  scan_series_id TEXT NOT NULL,
+  scan_version INTEGER NOT NULL DEFAULT 1,
   display_name TEXT,
-  schema_version INTEGER NOT NULL DEFAULT 1,
+  schema_version INTEGER NOT NULL DEFAULT 2,
   scanned_at TEXT NOT NULL,
   duration_ms INTEGER NOT NULL DEFAULT 0,
-  scan_root TEXT NOT NULL,
+  scan_target_json TEXT NOT NULL,
   policy_pack TEXT NOT NULL,
   tool_name TEXT NOT NULL,
   tool_version TEXT NOT NULL,
@@ -52,10 +56,6 @@ CREATE TABLE IF NOT EXISTS ypqc_cbom_reports (
   import_source TEXT NOT NULL DEFAULT 'ui',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS ypqc_cbom_reports_project_content
-  ON ypqc_cbom_reports (project_id, content_sha384)
-  WHERE content_sha384 IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS ypqc_cbom_findings (
   id TEXT PRIMARY KEY,

@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
+import { normalizeScanTarget } from "./scan-target.js";
 import type {
   BaselineSlot,
   CbomFinding,
@@ -14,6 +15,7 @@ export const BASELINE_ELIGIBLE_WORKFLOW_STATUSES: readonly FindingWorkflowStatus
   "resolved",
   "accepted_risk",
   "false_positive",
+  "compliant",
 ];
 
 type BaselineEligibleStatus = BaselineSlot["status"];
@@ -63,7 +65,12 @@ export function writeBaseline(
 }
 
 function isBaselineEligibleStatus(s: string): s is BaselineEligibleStatus {
-  return s === "resolved" || s === "accepted_risk" || s === "false_positive";
+  return (
+    s === "resolved" ||
+    s === "accepted_risk" ||
+    s === "false_positive" ||
+    s === "compliant"
+  );
 }
 
 function isBaselineSlot(value: unknown): value is BaselineSlot {
@@ -107,8 +114,11 @@ export function parseScanReportJson(value: unknown): ScanResult {
     throw new Error("scan report must be a JSON object");
   }
   const o = value as Record<string, unknown>;
-  if (o.schema_version !== 1) {
-    throw new Error("scan report: unsupported or missing schema_version (expected 1)");
+  if (o.schema_version !== 2) {
+    throw new Error("scan report: unsupported or missing schema_version (expected 2)");
+  }
+  if ("root" in o) {
+    throw new Error("scan report: field root is removed; use target { path, url } (schema_version 2)");
   }
   if (typeof o.policy_pack !== "string" || !o.policy_pack.trim()) {
     throw new Error("scan report missing policy_pack");
@@ -116,7 +126,21 @@ export function parseScanReportJson(value: unknown): ScanResult {
   if (!Array.isArray(o.findings)) {
     throw new Error("scan report missing findings array");
   }
-  return value as ScanResult;
+  const target = normalizeScanTarget(o.target);
+  if (target.path === null && target.url === null) {
+    throw new Error("scan report missing target (path and/or url)");
+  }
+  const findings = o.findings as ScanResult["findings"];
+  return {
+    schema_version: 2,
+    tool: o.tool as ScanResult["tool"],
+    scanned_at: String(o.scanned_at ?? ""),
+    duration_ms: Number(o.duration_ms ?? 0),
+    target,
+    policy_pack: o.policy_pack as string,
+    summary: o.summary as ScanResult["summary"],
+    findings,
+  };
 }
 
 export function readScanReport(path: string): ScanResult {
@@ -139,7 +163,11 @@ function matchesBaselineSlot(finding: CbomFinding, slot: BaselineSlot): boolean 
 }
 
 function isWaiverSlot(slot: BaselineSlot): boolean {
-  return slot.status === "accepted_risk" || slot.status === "false_positive";
+  return (
+    slot.status === "accepted_risk" ||
+    slot.status === "false_positive" ||
+    slot.status === "compliant"
+  );
 }
 
 /** Baseline `resolved` = fixed; scan must not still report this finding. */

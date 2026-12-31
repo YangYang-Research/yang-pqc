@@ -72,19 +72,35 @@ test("writeBaseline stores accepted_risk status_expires_at in v1 slots", () => {
   }
 });
 
-test("findingsEligibleForBaseline keeps resolved, accepted_risk, false_positive only", () => {
+test("findingsEligibleForBaseline keeps resolved, accepted_risk, false_positive, compliant", () => {
   const rows = [
     f("aa".repeat(48)),
     { ...f("bb".repeat(48)), status: "resolved" as const },
     { ...f("cc".repeat(48)), status: "accepted_risk" as const },
     { ...f("dd".repeat(48)), status: "false_positive" as const },
-    { ...f("ee".repeat(48)), status: "in_progress" as const },
+    { ...f("ee".repeat(48)), status: "compliant" as const },
+    { ...f("ff".repeat(48)), status: "in_progress" as const },
   ];
   const eligible = findingsEligibleForBaseline(rows);
-  assert.equal(eligible.length, 3);
+  assert.equal(eligible.length, 4);
   assert.equal(eligible[0]!.status, "resolved");
   assert.equal(eligible[1]!.status, "accepted_risk");
   assert.equal(eligible[2]!.status, "false_positive");
+  assert.equal(eligible[3]!.status, "compliant");
+});
+
+test("baseline verify waives compliant inventory slots", () => {
+  const fp = "ff".repeat(48);
+  const finding = { ...f(fp), status: "compliant" as const };
+  const slots = [
+    {
+      path: finding.location.path,
+      fingerprint: fp,
+      status: "compliant" as const,
+    },
+  ];
+  const added = verifyAgainstBaseline([finding], slots);
+  assert.equal(added.length, 0);
 });
 
 test("baseline verify detects new finding not covered by waiver slots", () => {
@@ -157,20 +173,20 @@ test("accepted_risk before expiry still matches baseline", () => {
   assert.equal(verifyAgainstBaseline([finding], slots, at).length, 0);
 });
 
-test("readScanReport accepts schema_version 1", () => {
+test("readScanReport accepts schema_version 2", () => {
   const dir = mkdtempSync(join(tmpdir(), "ypqc-report-"));
   try {
     const path = join(dir, "report.json");
     const report: ScanResult = {
-      schema_version: 1,
+      schema_version: 2,
       tool: { name: "yang-pqc", version: "0.0.0" },
       scanned_at: "2026-01-01T00:00:00.000Z",
       duration_ms: 1,
-      root: ".",
+      target: { path: ".", url: null },
       policy_pack: "yyng-default",
       summary: {
         total: 1,
-        by_priority: { P1: 0, P2: 1, P3: 0 },
+        by_priority: { P1: 0, P2: 1, P3: 0, P4: 0, P5: 0 },
         by_source: { code: 1, dependency: 0, config: 0, cert: 0 },
         shor_broken: 0,
       },
@@ -180,6 +196,7 @@ test("readScanReport accepts schema_version 1", () => {
     const loaded = readScanReport(path);
     assert.equal(loaded.policy_pack, "yyng-default");
     assert.equal(loaded.findings.length, 1);
+    assert.deepEqual(loaded.target, { path: ".", url: null });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

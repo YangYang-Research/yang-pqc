@@ -7,6 +7,10 @@ import { internString } from "./intern.js";
 import { parseTlsScanUrl, type ParsedTlsTarget } from "./tls-target.js";
 import { probeImapStartTls, probePostgresStartTls, probeSmtpStartTls } from "./starttls.js";
 import { readTlsProbeFromSocket, TLS_PROBE_TIMEOUT_MS } from "./tls-socket.js";
+import { classicalCertRuleIdForKey } from "./cert-rule-route.js";
+import { buildKeyProfile } from "./key-profile.js";
+import { formatLiveTlsCertSnippet } from "./cert-snippet.js";
+import { isReservedTlsDocumentationHost } from "./tls-probe-host.js";
 
 export type { ParsedTlsTarget } from "./tls-target.js";
 export { parseTlsScanUrl } from "./tls-target.js";
@@ -17,6 +21,7 @@ export interface TlsProbeResult {
   certSubject: string;
   certKeyType: string;
   certBits?: number;
+  certNamedCurve?: string;
 }
 
 export async function probeTlsEndpoint(target: ParsedTlsTarget): Promise<TlsProbeResult> {
@@ -101,7 +106,9 @@ export function findingsFromTlsProbe(
   display: string,
   probe: TlsProbeResult,
   rules: PolicyRule[],
+  opts?: { host?: string },
 ): CbomFinding[] {
+  if (opts?.host && isReservedTlsDocumentationHost(opts.host)) return [];
   const tlsRules = tlsPolicyRules(rules);
   const { entries } = buildPatternIndex(tlsRules);
   const cipherHyphen = probe.cipher.replaceAll("_", "-");
@@ -132,9 +139,19 @@ export function findingsFromTlsProbe(
       out.push(findingFromRule(rule, display, row.line, match, row.snippet, match));
     }
   }
-  if (probe.certKeyType === "rsa" || probe.certKeyType === "ec") {
-    const alg = `${probe.certKeyType}${probe.certBits ? `-${probe.certBits}` : ""}`;
-    const rule = tlsRules.find((r) => r.id === "tls-x509-classical-key");
+  const certRuleId = classicalCertRuleIdForKey(
+    probe.certKeyType,
+    probe.certBits,
+    probe.certNamedCurve,
+  );
+  if (certRuleId) {
+    const rule = rules.find((r) => r.id === certRuleId);
+    const profile = buildKeyProfile({
+      keyType: probe.certKeyType,
+      bits: probe.certBits,
+      namedCurve: probe.certNamedCurve,
+    });
+    const alg = profile.label;
     if (rule && !seen.has(`${rule.id}\0cert`)) {
       seen.add(`${rule.id}\0cert`);
       const path = internString(display);
@@ -152,7 +169,11 @@ export function findingsFromTlsProbe(
           rule_id: ruleId,
           algorithm: internString(alg),
           role: internString("tls"),
-          location: { path, line: null, snippet: probe.certSubject.slice(0, 200) },
+          location: {
+            path,
+            line: null,
+            snippet: formatLiveTlsCertSnippet(probe.certSubject, alg).slice(0, 200),
+          },
           post_quantum_impact: rule.post_quantum,
           nist_status: rule.nist_status,
           policy_violations: rule.policy_violations ?? [],
@@ -239,6 +260,9 @@ export async function probeTlsUrls(urls: string[]): Promise<TlsProbeRow[]> {
     let target: ParsedTlsTarget;
     try {
       target = parseTlsScanUrl(raw);
+      if (isReservedTlsDocumentationHost(target.host)) {
+        continue;
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       rows.push({ display: raw, status: "inconclusive", error: msg });
@@ -269,7 +293,14 @@ export function findingsFromTlsProbes(rows: TlsProbeRow[], rules: PolicyRule[]):
   const findings: CbomFinding[] = [];
   for (const row of rows) {
     if (row.status === "ok" && row.probe) {
-      findings.push(...findingsFromTlsProbe(row.display, row.probe, rules));
+      const host = (() => {
+        try {
+          return parseTlsScanUrl(row.display).host;
+        } catch {
+          return undefined;
+        }
+      })();
+      findings.push(...findingsFromTlsProbe(row.display, row.probe, rules, { host }));
     } else {
       findings.push(inconclusiveTlsFinding(row.display, row.error ?? "TLS probe failed"));
     }

@@ -256,9 +256,7 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     r,
     "post-process",
     async () => {
-      const deduped = dedupeFindings(mergeCrossPolicyFindings(findings, rulePackOwners)).filter(
-        (f) => !(f.severity === "info" && f.post_quantum_impact === "ok"),
-      );
+      const deduped = dedupeFindings(mergeCrossPolicyFindings(findings, rulePackOwners));
       return enrichFindings(deduped, {
         config: pqcConfig,
         excludeScopes: opts.excludeScopes,
@@ -270,12 +268,17 @@ export async function runScan(opts: ScanOptions): Promise<ScanResult> {
     }),
   );
 
+  const target = {
+    path: opts.filesystemScan !== false ? root : null,
+    url: opts.reportUrl?.trim() ? opts.reportUrl.trim() : null,
+  };
+
   return {
-    schema_version: 1,
+    schema_version: 2,
     tool: { name: "@yangyangxresearch/yang-pqc", version: toolVersion() },
     scanned_at: new Date().toISOString(),
     duration_ms: Date.now() - scanStartedAt,
-    root,
+    target,
     policy_pack: packId,
     summary: buildScanSummary(merged),
     findings: merged,

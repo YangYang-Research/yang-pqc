@@ -61,7 +61,7 @@ export function CreateProjectDialog({
         <DialogHeader>
           <DialogTitle>Create project</DialogTitle>
           <DialogDescription>
-            Scans and API keys belong to one project. Create one per app or repo.
+            Scans belong to a project. Create one per app or repo.
           </DialogDescription>
         </DialogHeader>
         <FieldGroup>

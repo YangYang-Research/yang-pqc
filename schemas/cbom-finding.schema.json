@@ -3,9 +3,16 @@
   "$id": "https://yyng.icu/schemas/pqc-cbom-findings.json",
   "title": "PQC CBOM scan result",
   "type": "object",
-  "required": ["schema_version", "tool", "scanned_at", "duration_ms", "root", "policy_pack", "summary", "findings"],
+  "required": ["schema_version", "tool", "scanned_at", "duration_ms", "target", "policy_pack", "summary", "findings"],
   "properties": {
-    "schema_version": { "const": 1 },
+    "schema_version": { "const": 2 },
+    "target": {
+      "type": "object",
+      "properties": {
+        "path": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] }
+      }
+    },
     "tool": {
       "type": "object",
       "required": ["name", "version"],

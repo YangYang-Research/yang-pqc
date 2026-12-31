@@ -81,6 +81,7 @@ export type SidebarData = {
     alt: string;
     title: string;
     description: string;
+    version?: string;
   };
   navGroups: NavGroup[];
   footerGroup: NavGroup;
@@ -103,7 +104,7 @@ const ActivePill = () => (
 const SidebarLogo = ({ logo }: { logo: SidebarData["logo"] }) => (
   <SidebarMenu>
     <SidebarMenuItem>
-      <SidebarMenuButton size="lg" className="pointer-events-none">
+      <SidebarMenuButton size="lg" tooltip={logo.title} className="pointer-events-none">
         <div className="flex aspect-square size-8 items-center justify-center rounded-sm bg-primary">
           {logo.src ? (
             <img
@@ -116,7 +117,12 @@ const SidebarLogo = ({ logo }: { logo: SidebarData["logo"] }) => (
           )}
         </div>
         <div className="flex flex-col gap-0.5 leading-none">
-          <span className="font-medium">{logo.title}</span>
+          <span className="flex items-baseline gap-1.5">
+            <span className="font-medium">{logo.title}</span>
+            {logo.version ? (
+              <span className="text-xs font-normal text-muted-foreground">v{logo.version}</span>
+            ) : null}
+          </span>
           <span className="text-xs text-muted-foreground">{logo.description}</span>
         </div>
       </SidebarMenuButton>
@@ -145,6 +151,7 @@ const NavMenuItem = ({
         <SidebarMenuButton
           asChild
           isActive={isActive}
+          tooltip={item.label}
           className={buttonMotion}
           disabled={item.disabled}
         >
@@ -230,9 +237,11 @@ const NavMenuItem = ({
 
 const NavUser = ({
   user,
+  onAccount,
   onLogout,
 }: {
   user: UserData;
+  onAccount?: () => void;
   onLogout?: () => void;
 }) => {
   const initials = user.name
@@ -249,6 +258,7 @@ const NavUser = ({
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              tooltip={user.name}
               className="transition-[width,height,padding,background-color,transform] duration-200 ease-out active:scale-[0.98] motion-reduce:transition-none data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
             >
               <Avatar className="size-8 rounded-lg">
@@ -281,9 +291,10 @@ const NavUser = ({
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled>
+            <DropdownMenuLabel className="text-xs text-muted-foreground">Account</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => onAccount?.()}>
               <User className="mr-2 size-4" />
-              Account
+              Change password
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -315,15 +326,17 @@ const YangAppSidebar = ({
   data,
   active,
   onNavigate,
+  onAccount,
   onLogout,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   data: SidebarData;
   active: string;
   onNavigate: (label: string) => void;
+  onAccount?: () => void;
   onLogout?: () => void;
 }) => (
-  <Sidebar {...props}>
+  <Sidebar collapsible="icon" {...props}>
     <SidebarHeader>
       <SidebarLogo logo={data.logo} />
     </SidebarHeader>
@@ -352,7 +365,9 @@ const YangAppSidebar = ({
         ))}
       </ScrollArea>
     </SidebarContent>
-    <SidebarFooter>{data.user ? <NavUser user={data.user} onLogout={onLogout} /> : null}</SidebarFooter>
+    <SidebarFooter>
+      {data.user ? <NavUser user={data.user} onAccount={onAccount} onLogout={onLogout} /> : null}
+    </SidebarFooter>
     <SidebarRail />
   </Sidebar>
 );
@@ -362,6 +377,7 @@ export interface ApplicationShell1Props {
   data: SidebarData;
   active: string;
   onNavigate: (label: string) => void;
+  onAccount?: () => void;
   onLogout?: () => void;
   headerExtra?: React.ReactNode;
   children: React.ReactNode;
@@ -372,6 +388,7 @@ export function ApplicationShell1({
   data,
   active,
   onNavigate,
+  onAccount,
   onLogout,
   headerExtra,
   children,
@@ -385,6 +402,7 @@ export function ApplicationShell1({
           data={data}
           active={active}
           onNavigate={onNavigate}
+          onAccount={onAccount}
           onLogout={onLogout}
         />
         <SidebarInset>

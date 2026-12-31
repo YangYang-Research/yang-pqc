@@ -5,17 +5,17 @@ import type { CbomFinding, ScanResult, ScanSummary } from "../src/types.js";
 
 const emptySummary = (): ScanSummary => ({
   total: 0,
-  by_priority: { P1: 0, P2: 0, P3: 0 },
+  by_priority: { P1: 0, P2: 0, P3: 0, P4: 0, P5: 0 },
   by_source: { code: 0, dependency: 0, config: 0, cert: 0 },
   shor_broken: 0,
 });
 
 const stubResult = (summary: ScanSummary): ScanResult => ({
-  schema_version: 1,
+  schema_version: 2,
   tool: { name: "yang-pqc", version: "0.0.0" },
   scanned_at: "2026-01-01T00:00:00.000Z",
   duration_ms: 12_345,
-  root: "/tmp",
+  target: { path: "/tmp", url: null },
   policy_pack: "yyng-default",
   summary,
   findings: [],
@@ -26,12 +26,12 @@ test("scanResultStatus pass when no findings", () => {
 });
 
 test("scanResultStatus fail when any P1", () => {
-  const s = { ...emptySummary(), total: 3, by_priority: { P1: 1, P2: 2, P3: 0 } };
+  const s = { ...emptySummary(), total: 3, by_priority: { P1: 1, P2: 2, P3: 0, P4: 0, P5: 0 } };
   assert.deepEqual(scanResultStatus(s), { kind: "fail", label: "Fail" });
 });
 
 test("scanResultStatus review when P2/P3 only", () => {
-  const s = { ...emptySummary(), total: 2, by_priority: { P1: 0, P2: 2, P3: 0 } };
+  const s = { ...emptySummary(), total: 2, by_priority: { P1: 0, P2: 2, P3: 0, P4: 0, P5: 0 } };
   assert.deepEqual(scanResultStatus(s), { kind: "review", label: "Review" });
 });
 
@@ -54,11 +54,15 @@ test("formatScanSummary renders findings table not metric rollup", () => {
   };
   const summary: ScanSummary = {
     total: 1,
-    by_priority: { P1: 1, P2: 0, P3: 0 },
+    by_priority: { P1: 1, P2: 0, P3: 0, P4: 0, P5: 0 },
     by_source: { code: 1, dependency: 0, config: 0, cert: 0 },
     shor_broken: 1,
   };
-  const out = formatScanSummary({ ...stubResult(summary), findings: [finding], root: "/repo" });
+  const out = formatScanSummary({
+    ...stubResult(summary),
+    findings: [finding],
+    target: { path: "/repo", url: null },
+  });
   assert.match(out, /^\s{2}\[FAIL\] Fail - 1 finding/m);
   assert.match(out, /ECDSA P-256/);
   assert.match(out, /foo\.ts:3/);

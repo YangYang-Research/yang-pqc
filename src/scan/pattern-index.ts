@@ -12,7 +12,11 @@ export function buildPatternIndex(rules: PolicyRule[]): { entries: PatternEntry[
   const literalSet = new Set<string>();
 
   for (const rule of rules) {
-    if (rule.post_quantum === "ok" && rule.severity === "info") continue;
+    const positiveInventory =
+      rule.priority === "P5" ||
+      rule.severity === "none" ||
+      rule.id.startsWith("inv-");
+    if (rule.post_quantum === "ok" && rule.severity === "info" && !positiveInventory) continue;
     if (isDedicatedSecretRule(rule.id)) continue;
     for (const pattern of rule.patterns) {
       entries.push({ rule, pattern, re: new RegExp(pattern, "gi") });

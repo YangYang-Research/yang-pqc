@@ -29,6 +29,19 @@ const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
+function readSidebarOpenCookie(fallback: boolean): boolean {
+  if (typeof document === "undefined") return fallback
+  const prefix = `${SIDEBAR_COOKIE_NAME}=`
+  for (const part of document.cookie.split("; ")) {
+    if (!part.startsWith(prefix)) continue
+    const value = part.slice(prefix.length)
+    if (value === "true") return true
+    if (value === "false") return false
+    break
+  }
+  return fallback
+}
+
 type SidebarContextProps = {
   state: "expanded" | "collapsed"
   open: boolean
@@ -68,7 +81,7 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const [_open, _setOpen] = React.useState(() => readSidebarOpenCookie(defaultOpen))
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {

@@ -136,14 +136,33 @@ function stacksForCategory(category: string): PlaybookStackHints | undefined {
   }
 }
 
+function isInventoryRule(rule: PolicyRule): boolean {
+  return rule.id.startsWith("inv-") || rule.priority === "P5";
+}
+
 function humanSummary(rule: PolicyRule): string {
   const rec = rule.recommend.length ? rule.recommend.join("; ") : "organizational PQ baseline";
+  if (isInventoryRule(rule)) {
+    return `PQ inventory ${rule.id} (${rule.category}): ${rule.post_quantum}, NIST ${rule.nist_status}. No remediation.`;
+  }
   return `Remediate ${rule.id} (${rule.category}): ${rule.post_quantum}, NIST ${rule.nist_status}. Prefer: ${rec}.`;
 }
 
 export function defaultPlaybookForRule(rule: PolicyRule): PlaybookRef {
   const stacks = stacksForCategory(rule.category);
   const rec = rule.recommend.length ? rule.recommend.join(", ") : "see policy recommend[]";
+  if (isInventoryRule(rule)) {
+    return {
+      summary: humanSummary(rule),
+      steps: [
+        `List scan hits for inventory rule \`${rule.id}\``,
+        "Keep in CBOM / PQ readiness inventory; monitor for regression to weaker algorithms",
+        "Re-run scan after crypto changes to refresh inventory",
+      ],
+      ...(stacks ? { stacks } : {}),
+      agent_prompt: `You are documenting PQ-compliant usage for inventory rule ${rule.id}. Summarize where it appears; do not suggest removal unless policy regresses.`,
+    };
+  }
   return {
     summary: humanSummary(rule),
     steps: [

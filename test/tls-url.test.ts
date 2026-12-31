@@ -26,5 +26,40 @@ test("findingsFromTlsProbe flags TLS 1.2 and classical KEX", () => {
   const ids = new Set(hits.map((h) => h.rule_id));
   assert.ok(ids.has("eu-tls-legacy") || ids.has("tls-min-version-tls12-cap"), [...ids].join(","));
   assert.ok(ids.has("tls-classical-kex-cipher"), [...ids].join(","));
-  assert.ok(ids.has("tls-x509-classical-key"));
+  assert.ok(ids.has("pp26-rsa-2048") || ids.has("tls-x509-classical-key"));
+});
+
+test("findingsFromTlsProbe skips reserved documentation hosts", () => {
+  const { rules } = loadPolicyPack("yyng-default");
+  const hits = findingsFromTlsProbe(
+    "https://example.com",
+    {
+      protocol: "TLSv1.3",
+      cipher: "TLS_AES_128_GCM_SHA256",
+      certSubject: "CN=example.com",
+      certKeyType: "ec",
+      certNamedCurve: "prime256v1",
+    },
+    rules,
+    { host: "example.com" },
+  );
+  assert.equal(hits.length, 0);
+});
+
+test("findingsFromTlsProbe labels EC cert by curve rule", () => {
+  const { rules } = loadPolicyPack("yyng-default");
+  const hits = findingsFromTlsProbe(
+    "https://api.customer.test",
+    {
+      protocol: "TLSv1.3",
+      cipher: "TLS_AES_128_GCM_SHA256",
+      certSubject: "CN=api.customer.test",
+      certKeyType: "ec",
+      certNamedCurve: "prime256v1",
+    },
+    rules,
+    { host: "api.customer.test" },
+  );
+  assert.ok(hits.some((h) => h.rule_id === "pp26-ecdsa-p256"));
+  assert.ok(hits.some((h) => h.algorithm.includes("P-256")));
 });

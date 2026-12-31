@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { scanFilesystemRoot } from "../scan-target.js";
 import { displayPathUnderScanRoot } from "../scan/scan-root.js";
 import { formatFindingsTable, formatVerifyFindingsTable } from "./findings-table.js";
 import type { FindingBaselineAnnotation } from "../types.js";
@@ -587,7 +588,7 @@ export function formatScanSummary(
   const s = result.summary;
   const headline = formatScanResultHeadline(s, result.duration_ms);
   const table = formatFindingsTable(result.findings, {
-    scanRoot: result.root,
+    scanRoot: scanFilesystemRoot(result.target),
     indent: SECTION_INDENT,
     maxRows: defaultFindingsTableMaxRows(),
     includePackageColumn: opts?.includePackageColumn,
@@ -663,7 +664,7 @@ export function printVerifyResult(
   }
 
   const table = formatVerifyFindingsTable([...result.findings], annotations, {
-    scanRoot: result.root,
+    scanRoot: scanFilesystemRoot(result.target),
     indent: SECTION_INDENT,
     maxRows: defaultFindingsTableMaxRows(),
   });
