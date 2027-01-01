@@ -18,13 +18,18 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { cn } from "cn";
 import { api, type PortfolioDashboardSummary } from "@/lib/api";
-import { findingToneBadgeClass, findingToneBadgeStyle } from "@/lib/finding-tone";
+import {
+  findingToneBadgeClass,
+  findingToneBadgeStyle,
+  priorityChartFillHex,
+} from "@/lib/finding-tone";
 import { formatDateTime } from "@/lib/format-datetime";
 import { scanVersionLabel } from "@/lib/scan-version";
 import { findingStatusLabel } from "@/lib/finding-status";
@@ -34,6 +39,8 @@ import { scanDetailPath } from "@/lib/project-paths";
 import { PolicyPackBadge } from "@/components/policy-pack-badge";
 import { PaginatedTableFooter } from "@/components/paginated-table-footer";
 import { QuantumReadinessBar } from "@/components/quantum-readiness-bar";
+import { DashboardDimensionCharts } from "@/components/dashboard-dimension-charts";
+import { DashboardReadinessGauge } from "@/components/dashboard-readiness-gauge";
 import { TableListToolbar } from "@/components/table-list-toolbar";
 
 const RECENT_SCANS_PAGE_SIZE = 10;
@@ -52,16 +59,11 @@ const numberFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 
 const numericMonoClass = "font-mono tabular-nums";
 
 const priorityChartConfig = {
-  count: { label: "Findings", color: "var(--primary)" },
+  count: { label: "Findings" },
+  ...Object.fromEntries(
+    PRIORITY_FILTER_ORDER.map((p) => [p, { label: p, color: priorityChartFillHex(p) }]),
+  ),
 } satisfies ChartConfig;
-
-const PRIORITY_BAR_FILL: Record<string, string> = {
-  P1: "oklch(0.63 0.24 25)",
-  P2: "oklch(0.7 0.19 55)",
-  P3: "oklch(0.78 0.16 85)",
-  P4: "oklch(0.65 0.02 260)",
-  P5: "oklch(0.62 0.17 155)",
-};
 
 const SEVERITY_BAR_ORDER = ["critical", "high", "medium", "low", "info"] as const;
 
@@ -137,7 +139,7 @@ function PortfolioPriorityChart({
       PRIORITY_FILTER_ORDER.map((p) => ({
         priority: p,
         count: summary?.by_priority[p] ?? 0,
-        fill: PRIORITY_BAR_FILL[p],
+        fill: priorityChartFillHex(p),
       })),
     [summary],
   );
@@ -174,7 +176,11 @@ function PortfolioPriorityChart({
                     );
                   }}
                 />
-                <Bar dataKey="count" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" radius={[4, 4, 0, 0]}>
+                  {data.map((row) => (
+                    <Cell key={row.priority} fill={row.fill} />
+                  ))}
+                </Bar>
               </BarChart>
             </ChartContainer>
           )}
@@ -454,7 +460,7 @@ export function PortfolioDashboard() {
       tabIndex={-1}
       className="w-full flex-1 space-y-4 overflow-auto p-3 sm:space-y-6 sm:p-4 md:p-6"
     >
-      <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 grid-rows-[auto_auto] gap-x-4 gap-y-5 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_minmax(9rem,11rem)] xl:grid-rows-2">
         <StatCard title="Projects" value={summary?.project_count ?? 0} icon={Layers} loading={loadingState} />
         <StatCard
           title="Scanned projects"
@@ -510,6 +516,13 @@ export function PortfolioDashboard() {
           icon={CircleHelp}
           loading={loadingState}
         />
+        <div className="col-span-2 flex min-h-[8.5rem] flex-col justify-center px-1 sm:px-2 lg:col-span-1 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+          {loadingState ? (
+            <span className="text-sm text-muted-foreground">—</span>
+          ) : (
+            <DashboardReadinessGauge score={summary?.quantum_readiness_score} className="h-full" />
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-stretch">
@@ -517,6 +530,8 @@ export function PortfolioDashboard() {
         <PortfolioSeverityBreakdown summary={summary} loading={loadingState} />
         <PortfolioScansByPolicy summary={summary} loading={loadingState} />
       </div>
+
+      <DashboardDimensionCharts summary={summary} loading={loadingState} />
 
       <PortfolioRecentScansTable scans={summary?.recent_scans ?? []} loading={loadingState} />
     </main>

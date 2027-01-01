@@ -71,4 +71,32 @@ export type PortfolioDashboardSummary = {
   projects: PortfolioProjectRollup[];
   recent_scans: PortfolioRecentScan[];
   scans_by_policy: PortfolioPolicyScanCount[];
+  by_post_quantum_impact: Record<
+    "shor_broken" | "grover_weakened" | "classical_weak" | "ok",
+    number
+  >;
+  by_source_scope: Record<"source" | "test" | "vendored" | "dependency", number>;
+  by_compliance_posture: Record<
+    "exposed" | "interim" | "cnsa_2_ready" | "pq_native" | "unknown",
+    number
+  >;
+};
+
+export type WorkspaceFindingRow = {
+  finding_id: string;
+  report_id: string;
+  project_id: string;
+  project_name: string;
+  report_display_name: string | null;
+  scan_version: number;
+  fingerprint: string;
+  priority: string;
+  severity: string;
+  status: string;
+  rule_id: string;
+  pqc_label: string | null;
+  location_json: string | null;
+  algorithm: string | null;
+  policy_violations_json: string | null;
+  recommended_json: string | null;
 };

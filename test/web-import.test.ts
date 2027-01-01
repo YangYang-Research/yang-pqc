@@ -551,7 +551,8 @@ test("verifyImportScanResultJson blocks duplicate with open-scan id", () => {
     });
     assert.equal(dup.canImport, false);
     assert.equal(dup.duplicateReportId, imported.reportId);
-    assert.ok(dup.steps.some((s) => s.id === "duplicate" && s.status === "fail"));
+    assert.ok(dup.steps.some((s) => s.id === "scan" && s.status === "warn"));
+    assert.ok(dup.steps.some((s) => s.id === "outcome"));
     db.close();
   } finally {
     rmSync(cwd, { recursive: true, force: true });
@@ -578,7 +579,6 @@ test("verifyImportScanResultJson reports policy warn and target fail", () => {
     const badTarget = minimalReport();
     badTarget.scanned_at = "2026-03-01T00:00:00.000Z";
     badTarget.target = { path: "/other", url: null };
-    badTarget.policy_pack = "other-pack";
     const failTarget = verifyImportScanResultJson(db, JSON.stringify(badTarget), {
       projectId: proj.id,
       newVersionOfScan: rootId,
@@ -588,14 +588,14 @@ test("verifyImportScanResultJson reports policy warn and target fail", () => {
 
     const badPolicy = minimalReport();
     badPolicy.scanned_at = "2026-03-01T00:00:00.000Z";
-    badPolicy.policy_pack = "other-pack";
+    badPolicy.policy_pack = "yyng-pqc-compliance";
     const warnPolicy = verifyImportScanResultJson(db, JSON.stringify(badPolicy), {
       projectId: proj.id,
       newVersionOfScan: rootId,
     });
-    assert.equal(warnPolicy.canImport, true);
-    assert.ok(warnPolicy.steps.some((s) => s.id === "policy" && s.status === "warn"));
-    assert.equal(warnPolicy.nextScanVersion, 2);
+    assert.equal(warnPolicy.canImport, false);
+    assert.ok(warnPolicy.steps.some((s) => s.id === "policy" && s.status === "fail"));
+    assert.ok(warnPolicy.steps.some((s) => s.id === "outcome" && s.status === "fail"));
     db.close();
   } finally {
     rmSync(cwd, { recursive: true, force: true });

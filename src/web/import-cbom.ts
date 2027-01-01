@@ -9,7 +9,10 @@ import {
 } from "../scan-target.js";
 import type { CbomFinding, ScanResult } from "../types.js";
 import { sha384Hex, randomId } from "./crypto-util.js";
+import { listPolicyPackIds } from "../policy/load.js";
 import { requireProjectId } from "./projects.js";
+
+export const YPQC_MAX_FINDINGS_PER_UPLOAD = 10_000;
 import {
   latestReportIdForMatchingTarget,
   seriesRootDisplayName,
@@ -47,10 +50,42 @@ export type ImportVerifyStep = {
 export type ImportVerifyResult = {
   steps: ImportVerifyStep[];
   canImport: boolean;
+  importType?: "new_scan" | "new_version";
   nextScanVersion?: number;
   /** Identical content already in this project — open scan instead of re-import. */
   duplicateReportId?: string;
 };
+
+function appendVerifyOutcome(
+  steps: ImportVerifyStep[],
+  opts?: { duplicateWarning?: boolean },
+): void {
+  const fail = steps.find((s) => s.status === "fail");
+  if (fail) {
+    steps.push({
+      id: "outcome",
+      label: "Invalid",
+      status: "fail",
+      message: fail.message,
+    });
+    return;
+  }
+  if (opts?.duplicateWarning) {
+    steps.push({
+      id: "outcome",
+      label: "Warning",
+      status: "warn",
+      message: "This CBOM is already in the project. Open the existing scan instead.",
+    });
+    return;
+  }
+  steps.push({
+    id: "outcome",
+    label: "Valid",
+    status: "pass",
+    message: "Ready to import",
+  });
+}
 
 export function verifyImportScanResultJson(
   db: DatabaseSync,
@@ -58,26 +93,71 @@ export function verifyImportScanResultJson(
   options: ImportScanOptions = {},
 ): ImportVerifyResult {
   const steps: ImportVerifyStep[] = [];
+  const importType = options.newVersionOfScan?.trim() ? "new_version" : "new_scan";
+  const finish = (extra?: Partial<ImportVerifyResult>): ImportVerifyResult => {
+    const canImport = !steps.some((s) => s.status === "fail") && !extra?.duplicateReportId;
+    return {
+      steps,
+      canImport,
+      importType,
+      ...extra,
+    };
+  };
   const fail = (step: ImportVerifyStep) => {
     steps.push(step);
-    return { steps, canImport: false };
+    appendVerifyOutcome(steps);
+    return finish({ canImport: false });
   };
 
   let report: ScanResult;
   try {
     report = parseScanReportJson(JSON.parse(raw));
     steps.push({
-      id: "cbom",
-      label: "CBOM format",
+      id: "type",
+      label: "Type",
       status: "pass",
-      message: `Schema v${report.schema_version} · ${report.findings.length} findings · ${report.policy_pack}`,
+      message: importType === "new_version" ? "New version" : "New scan",
+    });
+    steps.push({
+      id: "format",
+      label: "Format",
+      status: "pass",
+      message: `Schema v${report.schema_version} · ${report.findings.length} findings`,
     });
   } catch (err) {
     return fail({
-      id: "cbom",
-      label: "CBOM format",
+      id: "format",
+      label: "Format",
       status: "fail",
       message: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  if (report.findings.length > YPQC_MAX_FINDINGS_PER_UPLOAD) {
+    return fail({
+      id: "format",
+      label: "Format",
+      status: "fail",
+      message: `Too many findings (max ${YPQC_MAX_FINDINGS_PER_UPLOAD})`,
+    });
+  }
+
+  const policySlug = report.policy_pack.trim();
+  const registeredPacks = new Set(listPolicyPackIds());
+  if (!policySlug) {
+    return fail({
+      id: "policy",
+      label: "Policy",
+      status: "fail",
+      message: "Scan is missing policy_pack",
+    });
+  }
+  if (!registeredPacks.has(policySlug)) {
+    return fail({
+      id: "policy",
+      label: "Policy",
+      status: "fail",
+      message: `Policy pack "${policySlug}" is not registered`,
     });
   }
 
@@ -100,17 +180,16 @@ export function verifyImportScanResultJson(
     )
     .get(projectId, fp) as { id: string; scan_version: number } | undefined;
   if (existingDuplicate) {
+    const ver =
+      existingDuplicate.scan_version > 1 ? `v${existingDuplicate.scan_version}` : "v1";
     steps.push({
-      id: "duplicate",
-      label: "Duplicate content",
-      status: "fail",
-      message: `This file is already in the project as ${existingDuplicate.scan_version > 1 ? `v${existingDuplicate.scan_version}` : "v1"}`,
+      id: "scan",
+      label: "Scan",
+      status: "warn",
+      message: `This CBOM scan is already in the project as ${ver}`,
     });
-    return {
-      steps,
-      canImport: false,
-      duplicateReportId: existingDuplicate.id,
-    };
+    appendVerifyOutcome(steps, { duplicateWarning: true });
+    return finish({ canImport: false, duplicateReportId: existingDuplicate.id });
   }
 
   const isNewVersion = Boolean(options.newVersionOfScan?.trim());
@@ -185,44 +264,58 @@ export function verifyImportScanResultJson(
 
     const rootPolicy = seriesRootPolicyPack(db, resolved.scanSeriesId);
     if (rootPolicy && report.policy_pack.trim() !== rootPolicy) {
-      steps.push({
+      return fail({
         id: "policy",
-        label: "Policy pack",
-        status: "warn",
-        message: `Root uses ${rootPolicy}; file uses ${report.policy_pack} (findings may not compare cleanly)`,
-      });
-    } else {
-      steps.push({
-        id: "policy",
-        label: "Policy pack",
-        status: "pass",
-        message: rootPolicy
-          ? `Matches series root (${rootPolicy})`
-          : report.policy_pack,
+        label: "Policy",
+        status: "fail",
+        message: `Policy must match series (${rootPolicy}); file uses ${report.policy_pack}`,
       });
     }
+    steps.push({
+      id: "policy",
+      label: "Policy",
+      status: "pass",
+      message: rootPolicy ?? policySlug,
+    });
+    steps.push({
+      id: "scan",
+      label: "Scan",
+      status: "pass",
+      message: `New version · will import as v${nextScanVersion}`,
+    });
   } else {
+    steps.push({
+      id: "policy",
+      label: "Policy",
+      status: "pass",
+      message: policySlug,
+    });
     const sameTargetId = latestReportIdForMatchingTarget(db, projectId, report.target);
     if (sameTargetId) {
       steps.push({
-        id: "same_target",
-        label: "Existing target",
+        id: "asset",
+        label: "Asset",
         status: "warn",
-        message:
-          "Another scan series uses this path/URL — prefer Import new version on that scan",
+        message: "Another scan series uses this path/URL — prefer Import new version on that scan",
       });
     } else {
       steps.push({
-        id: "new_scan",
-        label: "New scan series",
+        id: "asset",
+        label: "Asset",
         status: "pass",
-        message: "Will create v1 in this project",
+        message: "New asset for this project",
       });
     }
+    steps.push({
+      id: "scan",
+      label: "Scan",
+      status: "pass",
+      message: "Not already in this project",
+    });
   }
 
-  const canImport = !steps.some((s) => s.status === "fail");
-  return { steps, canImport, ...(nextScanVersion != null ? { nextScanVersion } : {}) };
+  appendVerifyOutcome(steps);
+  return finish(nextScanVersion != null ? { nextScanVersion } : {});
 }
 
 function contentFingerprint(report: ScanResult): string {

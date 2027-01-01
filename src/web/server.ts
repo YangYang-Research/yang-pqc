@@ -45,6 +45,7 @@ import {
 import { parseScanTargetJson } from "../scan-target.js";
 import { listPolicyPacksForDashboard, readPolicyPackDetail } from "./policies.js";
 import { portfolioDashboardSummary } from "./dashboard-summary.js";
+import { listWorkspaceFindings } from "./portfolio-finding-dedup.js";
 import {
   byPriorityFromSummaryJson,
   quantumReadinessScoreFromSummaryJson,
@@ -458,6 +459,11 @@ async function handleApi(
 
   if (req.method === "GET" && path === "/api/dashboard/summary") {
     sendJson(res, 200, { summary: portfolioDashboardSummary(db) });
+    return true;
+  }
+
+  if (req.method === "GET" && path === "/api/findings") {
+    sendJson(res, 200, { findings: listWorkspaceFindings(db) });
     return true;
   }
 

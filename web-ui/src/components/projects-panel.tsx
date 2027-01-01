@@ -18,13 +18,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -95,17 +88,17 @@ export function ProjectsPanel({
   const rangeEnd = Math.min(safePage * pageSize, filtered.length);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <CardTitle>Projects</CardTitle>
-          <CardDescription>
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-auto">
+      <div className="flex flex-row flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold tracking-tight">Projects</h1>
+          <p className="text-sm text-muted-foreground">
             Organize CBOM scans by product or repository.
-          </CardDescription>
+          </p>
         </div>
         {readOnly ? null : <CreateProjectDialog onCreated={async () => onRefresh()} />}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+      </div>
+      <div className="flex flex-col gap-4">
         <TableListToolbar
           searchPlaceholder="Name, description…"
           query={query}
@@ -114,6 +107,7 @@ export function ProjectsPanel({
           pageSize={projects.length > 0 ? pageSize : undefined}
           onPageSizeChange={projects.length > 0 ? setPageSize : undefined}
         />
+        <div className="overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
@@ -174,6 +168,7 @@ export function ProjectsPanel({
             )}
           </TableBody>
         </Table>
+        </div>
         <PaginatedTableFooter
           rangeStart={rangeStart}
           rangeEnd={rangeEnd}
@@ -182,8 +177,8 @@ export function ProjectsPanel({
           pageCount={pageCount}
           onPageChange={setPage}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 

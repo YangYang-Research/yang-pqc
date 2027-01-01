@@ -10,13 +10,6 @@ import {
 import { TableListToolbar } from "@/components/table-list-toolbar";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -124,15 +117,15 @@ export function PoliciesPanel() {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Policies</CardTitle>
-          <CardDescription>
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-auto">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold tracking-tight">Policies</h1>
+          <p className="text-sm text-muted-foreground">
             Policy packs available for scans
             {defaultPack ? `. Default: ${defaultPack}.` : "."} Click a policy to view YAML.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+          </p>
+        </div>
+        <div className="flex flex-col gap-4">
           {loading ? (
             <div className="flex flex-col gap-2">
               <Skeleton className="h-10 w-full" />
@@ -208,8 +201,8 @@ export function PoliciesPanel() {
               ) : null}
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <Sheet
         open={sheetOpen}

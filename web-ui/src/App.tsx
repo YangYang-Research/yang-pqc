@@ -10,6 +10,7 @@ import { ProjectScansPanel } from "@/components/project-scans-panel";
 import { ScanDetailPanel } from "@/components/scan-detail-panel";
 import { ProjectsPanel } from "@/components/projects-panel";
 import { WorkspaceScansPanel } from "@/components/workspace-scans-panel";
+import { WorkspaceFindingsPanel } from "@/components/workspace-findings-panel";
 import { PoliciesPanel } from "@/components/policies-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -87,6 +88,7 @@ function DashboardShell({
     tab !== "projects" &&
     tab !== "dashboard" &&
     tab !== "scans" &&
+    tab !== "findings" &&
     tab !== "policies" &&
     tab !== "api-keys" &&
     tab !== "users";
@@ -192,6 +194,10 @@ function DashboardShell({
         <Route
           path="/scans"
           element={<WorkspaceScansPanel projects={projects} />}
+        />
+        <Route
+          path="/findings"
+          element={<WorkspaceFindingsPanel projects={projects} role={auth.role} />}
         />
         <Route path="/policies" element={<PoliciesPanel />} />
         <Route

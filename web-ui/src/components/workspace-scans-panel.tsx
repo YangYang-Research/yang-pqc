@@ -14,13 +14,6 @@ import {
   type TablePageSize,
 } from "@/components/paginated-table-footer";
 import { TableListToolbar } from "@/components/table-list-toolbar";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -91,14 +84,14 @@ export function WorkspaceScansPanel({ projects }: { projects: ProjectRow[] }) {
   }, [page, pageCount]);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Scans</CardTitle>
-        <CardDescription>
+    <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-auto">
+      <div className="space-y-1">
+        <h1 className="text-lg font-semibold tracking-tight">Scans</h1>
+        <p className="text-sm text-muted-foreground">
           All scan runs across projects — every imported version, newest first.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
+        </p>
+      </div>
+      <div className="flex flex-col gap-4">
         {loading ? (
           <div className="flex flex-col gap-2">
             <Skeleton className="h-10 w-full" />
@@ -206,7 +199,7 @@ export function WorkspaceScansPanel({ projects }: { projects: ProjectRow[] }) {
             ) : null}
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

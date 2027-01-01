@@ -2,14 +2,6 @@ import type { CSSProperties } from "react";
 import { cn } from "cn";
 import { displaySeverity } from "@/lib/severity";
 
-const PRIORITY_TONE: Record<string, string> = {
-  P1: "border-red-500/20 bg-red-500/15 text-red-600 dark:text-red-400",
-  P2: "border-orange-500/20 bg-orange-500/15 text-orange-700 dark:text-orange-400",
-  P3: "border-amber-500/20 bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  P4: "border-slate-500/20 bg-slate-500/15 text-slate-600 dark:text-slate-400",
-  P5: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-};
-
 /** Pastel fills aligned with CVSS v3.1 risk table; CLI fg hex in src/owasp-severity-tone.ts */
 const SEVERITY_PALETTE: Record<
   "critical" | "high" | "medium" | "low" | "note" | "info",
@@ -27,7 +19,31 @@ const SEVERITY_PALETTE: Record<
   },
 };
 
-function severityPaletteKey(severity: string): keyof typeof SEVERITY_PALETTE | null {
+type SeverityPaletteKey = keyof typeof SEVERITY_PALETTE;
+
+const PRIORITY_TONE: Record<string, string> = {
+  P1: "border-red-500/20 bg-red-500/15 text-red-600 dark:text-red-400",
+  P2: "border-orange-500/20 bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  P3: "border-amber-500/20 bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  P4: "border-slate-500/20 bg-slate-500/15 text-slate-600 dark:text-slate-400",
+  P5: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+};
+
+/** Bar chart fills aligned with `PRIORITY_TONE` badge ink (Tailwind 600). */
+const PRIORITY_CHART_FILL: Record<string, string> = {
+  P1: "#dc2626",
+  P2: "#ea580c",
+  P3: "#d97706",
+  P4: "#64748b",
+  P5: "#059669",
+};
+
+export function priorityChartFillHex(priority: string): string {
+  const key = priority.trim().toUpperCase();
+  return PRIORITY_CHART_FILL[key] ?? "#a3a3a3";
+}
+
+function severityPaletteKey(severity: string): SeverityPaletteKey | null {
   const key = severity.trim().toLowerCase();
   if (key === "none" || key === "—") return "info";
   if (key in SEVERITY_PALETTE) return key as keyof typeof SEVERITY_PALETTE;

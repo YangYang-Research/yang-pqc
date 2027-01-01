@@ -15,6 +15,14 @@ import { aggregateDedupedByFindingStatus } from "./portfolio-finding-status.js";
 import { portfolioQuantumReadinessScore } from "./portfolio-quantum-readiness.js";
 import { aggregateDedupedByPqcLabel } from "./portfolio-pqc-label.js";
 import {
+  aggregateDedupedByCompliancePosture,
+  aggregateDedupedByPostQuantumImpact,
+  aggregateDedupedBySourceScope,
+  type PortfolioCompliancePostureCounts,
+  type PortfolioPostQuantumImpactCounts,
+  type PortfolioSourceScopeCounts,
+} from "./portfolio-dimensions.js";
+import {
   EMPTY_PORTFOLIO_SEVERITY,
   type PortfolioSeverityCounts,
   aggregateDedupedBySeverity,
@@ -67,6 +75,9 @@ export type PortfolioDashboardSummary = {
   recent_scans: PortfolioRecentScan[];
   /** Every stored scan report, grouped by policy_pack at import/run time. */
   scans_by_policy: PortfolioPolicyScanCount[];
+  by_post_quantum_impact: PortfolioPostQuantumImpactCounts;
+  by_source_scope: PortfolioSourceScopeCounts;
+  by_compliance_posture: PortfolioCompliancePostureCounts;
 };
 
 export function portfolioDashboardSummary(db: DatabaseSync): PortfolioDashboardSummary {
@@ -90,6 +101,9 @@ export function portfolioDashboardSummary(db: DatabaseSync): PortfolioDashboardS
   const quantum_readiness_score = portfolioQuantumReadinessScore(deduped);
   const by_pqc_label = aggregateDedupedByPqcLabel(deduped);
   const by_finding_status = aggregateDedupedByFindingStatus(deduped);
+  const by_post_quantum_impact = aggregateDedupedByPostQuantumImpact(deduped);
+  const by_source_scope = aggregateDedupedBySourceScope(deduped);
+  const by_compliance_posture = aggregateDedupedByCompliancePosture(deduped);
   const priorityByProject = aggregateDedupedByProject(deduped);
   const severityByProject = aggregateDedupedByProjectSeverity(deduped);
 
@@ -192,5 +206,8 @@ export function portfolioDashboardSummary(db: DatabaseSync): PortfolioDashboardS
     projects,
     recent_scans,
     scans_by_policy,
+    by_post_quantum_impact,
+    by_source_scope,
+    by_compliance_posture,
   };
 }

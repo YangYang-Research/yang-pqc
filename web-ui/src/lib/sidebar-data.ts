@@ -3,6 +3,7 @@ import {
   FolderKanban,
   KeyRound,
   LayoutDashboard,
+  ListTree,
   ScanSearch,
   Shield,
   Users,
@@ -21,6 +22,7 @@ export const NAV_LABEL: Record<DashboardTab, string> = {
   dashboard: "Dashboard",
   projects: "Projects",
   scans: "Scans",
+  findings: "Findings",
   policies: "Policies",
   import: "Import",
   users: "Users",
@@ -31,6 +33,7 @@ export const TAB_BY_LABEL: Record<string, DashboardTab> = {
   Dashboard: "dashboard",
   Projects: "projects",
   Scans: "scans",
+  Findings: "findings",
   Policies: "policies",
   Import: "import",
   Users: "users",
@@ -48,6 +51,7 @@ export function buildSidebarData(
     { label: NAV_LABEL.dashboard, icon: LayoutDashboard, href: DASHBOARD_PATH.dashboard },
     { label: NAV_LABEL.projects, icon: FolderKanban, href: DASHBOARD_PATH.projects },
     { label: NAV_LABEL.scans, icon: ScanSearch, href: DASHBOARD_PATH.scans },
+    { label: NAV_LABEL.findings, icon: ListTree, href: DASHBOARD_PATH.findings },
     { label: NAV_LABEL.policies, icon: Shield, href: DASHBOARD_PATH.policies },
   ];
   if (canWrite) {

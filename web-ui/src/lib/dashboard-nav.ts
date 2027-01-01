@@ -4,6 +4,7 @@ export type DashboardTab =
   | "dashboard"
   | "projects"
   | "scans"
+  | "findings"
   | "policies"
   | "import"
   | "users"
@@ -13,6 +14,7 @@ export const DASHBOARD_PATH: Record<DashboardTab, string> = {
   dashboard: "/",
   projects: "/projects",
   scans: "/scans",
+  findings: "/findings",
   policies: "/policies",
   import: "/import",
   users: "/users",
@@ -23,6 +25,7 @@ const PATH_TO_TAB: Record<string, DashboardTab> = {
   "/": "dashboard",
   "/projects": "projects",
   "/scans": "scans",
+  "/findings": "findings",
   "/policies": "policies",
   "/import": "import",
   "/users": "users",
