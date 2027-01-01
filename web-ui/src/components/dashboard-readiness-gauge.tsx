@@ -1,5 +1,6 @@
 "use client";
 
+import { Gauge } from "lucide-react";
 import { Label, PolarAngleAxis, RadialBar, RadialBarChart } from "recharts";
 import { type ChartConfig, ChartContainer } from "@/components/ui/chart";
 import { cn } from "cn";
@@ -22,8 +23,14 @@ export function DashboardReadinessGauge({
       : null;
 
   return (
-    <div className={cn("flex h-full min-h-0 w-full min-w-0 flex-col gap-1", className)}>
-      <p className="truncate text-xs text-muted-foreground">Avg PQC readiness</p>
+    <div className={cn("flex h-full min-h-0 w-full min-w-0 flex-col", className)}>
+      <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col space-y-1 sm:space-y-2">
+        <div className="flex items-center gap-1.5 text-muted-foreground">
+          <Gauge className="size-3.5 shrink-0 sm:size-4" aria-hidden />
+          <span className="truncate text-[10px] font-medium sm:text-xs lg:text-sm">
+            Avg PQC readiness
+          </span>
+        </div>
       <div className="mx-auto w-full min-w-0 max-w-[10.5rem] flex-1">
         <ChartContainer
           config={GAUGE_CONFIG}
@@ -80,6 +87,7 @@ export function DashboardReadinessGauge({
       <div className="mx-auto flex w-full max-w-[10.5rem] justify-between px-0.5 text-[10px] text-muted-foreground tabular-nums">
         <span>0</span>
         <span>100</span>
+      </div>
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ export type SeriesVersionRow = {
   scan_version: number;
   scanned_at: string;
   policy_pack: string;
+  display_name: string | null;
 };
 
 export function listSeriesVersions(
@@ -18,11 +19,26 @@ export function listSeriesVersions(
 ): SeriesVersionRow[] {
   return db
     .prepare(
-      `SELECT id, scan_version, scanned_at, policy_pack FROM ypqc_cbom_reports
+      `SELECT id, scan_version, scanned_at, policy_pack, display_name FROM ypqc_cbom_reports
        WHERE scan_series_id = ?
        ORDER BY scan_version ASC`,
     )
     .all(scanSeriesId) as SeriesVersionRow[];
+}
+
+export function updateReportDisplayName(
+  db: DatabaseSync,
+  reportId: string,
+  displayName: string,
+): { id: string; display_name: string } | null {
+  const name = displayName.trim();
+  if (!name) return null;
+  const row = db.prepare(`SELECT id FROM ypqc_cbom_reports WHERE id = ?`).get(reportId) as
+    | { id: string }
+    | undefined;
+  if (!row) return null;
+  db.prepare(`UPDATE ypqc_cbom_reports SET display_name = ? WHERE id = ?`).run(name, reportId);
+  return { id: reportId, display_name: name };
 }
 
 /** Latest report id in project whose scan target matches (any series). */

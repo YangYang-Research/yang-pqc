@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileJson } from "lucide-react";
+import { FileJson, FolderKanban } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type ProjectRow, type ReportRow } from "@/lib/api";
@@ -14,7 +14,9 @@ import {
   type TablePageSize,
 } from "@/components/paginated-table-footer";
 import { TableListToolbar } from "@/components/table-list-toolbar";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DASHBOARD_PATH } from "@/lib/dashboard-nav";
 import {
   Table,
   TableBody,
@@ -24,7 +26,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-export function WorkspaceScansPanel({ projects }: { projects: ProjectRow[] }) {
+export function WorkspaceScansPanel({
+  projects,
+  readOnly = false,
+}: {
+  projects: ProjectRow[];
+  readOnly?: boolean;
+}) {
   const [reports, setReports] = useState<ReportRow[]>([]);
   const projectNameById = useMemo(
     () => new Map(projects.map((p) => [p.id, p.name])),
@@ -85,11 +93,21 @@ export function WorkspaceScansPanel({ projects }: { projects: ProjectRow[] }) {
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4 overflow-auto">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold tracking-tight">Scans</h1>
-        <p className="text-sm text-muted-foreground">
-          All scan runs across projects — every imported version, newest first.
-        </p>
+      <div className="flex flex-row flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold tracking-tight">Scans</h1>
+          <p className="text-sm text-muted-foreground">
+            All scan runs across projects — every imported version, newest first.
+          </p>
+        </div>
+        {readOnly ? null : (
+          <Button asChild>
+            <Link to={DASHBOARD_PATH.import}>
+              <FileJson data-icon="inline-start" />
+              Import scan
+            </Link>
+          </Button>
+        )}
       </div>
       <div className="flex flex-col gap-4">
         {loading ? (
@@ -141,10 +159,14 @@ export function WorkspaceScansPanel({ projects }: { projects: ProjectRow[] }) {
                       <TableRow key={r.id} className="hover:bg-muted/50">
                         <TableCell className="text-sm font-medium">
                           <Link
-                            className="hover:underline"
+                            className="flex min-w-0 items-center gap-2 hover:underline"
                             to={`/projects/${encodeURIComponent(r.project_id)}`}
                           >
-                            {projectName(r)}
+                            <FolderKanban
+                              className="size-4 shrink-0 text-muted-foreground"
+                              aria-hidden
+                            />
+                            <span className="truncate">{projectName(r)}</span>
                           </Link>
                         </TableCell>
                         <TableCell className="max-w-xs font-medium">

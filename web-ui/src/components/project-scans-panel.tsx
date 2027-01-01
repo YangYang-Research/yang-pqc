@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, FileJson, Trash2 } from "lucide-react";
+import { ArrowLeft, FileJson, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type ProjectRow, type ReportRow } from "@/lib/api";
@@ -21,9 +21,18 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   Card,
   CardContent,
@@ -72,6 +81,9 @@ export function ProjectScansPanel({
     version_count?: number;
   } | null>(null);
   const [pending, setPending] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<ReportRow | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renamePending, setRenamePending] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -160,6 +172,34 @@ export function ProjectScansPanel({
         </CardContent>
       </Card>
     );
+  }
+
+  async function confirmRename() {
+    if (!renameTarget) return;
+    const displayName = renameValue.trim();
+    if (!displayName) {
+      toast.error("Name is required.");
+      return;
+    }
+    const reportId = renameTarget.series_root_report_id?.trim() || renameTarget.id;
+    setRenamePending(true);
+    try {
+      const res = await api<{ id: string; display_name: string }>(
+        `/api/reports/${encodeURIComponent(reportId)}`,
+        { method: "PATCH", body: JSON.stringify({ display_name: displayName }) },
+      );
+      setReports((prev) =>
+        prev.map((row) =>
+          row.id === renameTarget.id ? { ...row, display_name: res.display_name } : row,
+        ),
+      );
+      toast.success("Scan renamed.");
+      setRenameTarget(null);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRenamePending(false);
+    }
   }
 
   async function confirmDelete() {
@@ -278,21 +318,42 @@ export function ProjectScansPanel({
                       </TableCell>
                       {readOnly ? null : (
                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Delete scan"
-                            onClick={() =>
-                              setDeleteTarget({
-                                report_id: r.id,
-                                scan_series_id: r.scan_series_id ?? r.id,
-                                display_name: r.display_name,
-                                version_count: r.version_count,
-                              })
-                            }
-                          >
-                            <Trash2 />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label={`Actions for ${r.display_name}`}
+                              >
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="min-w-[10rem]">
+                              <DropdownMenuItem
+                                onSelect={() => {
+                                  setRenameTarget(r);
+                                  setRenameValue(r.display_name);
+                                }}
+                              >
+                                <Pencil className="size-4" />
+                                Rename
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() =>
+                                  setDeleteTarget({
+                                    report_id: r.id,
+                                    scan_series_id: r.scan_series_id ?? r.id,
+                                    display_name: r.display_name,
+                                    version_count: r.version_count,
+                                  })
+                                }
+                              >
+                                <Trash2 className="size-4" />
+                                Delete
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </TableCell>
                       )}
                     </TableRow>
@@ -358,6 +419,49 @@ export function ProjectScansPanel({
               onDone={() => setImportOpen(false)}
             />
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={renameTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !renamePending) setRenameTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename scan</DialogTitle>
+            <DialogDescription>
+              Display name for this scan source (all versions share this label).
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="project-scan-rename">Name</FieldLabel>
+              <Input
+                id="project-scan-rename"
+                value={renameValue}
+                disabled={renamePending}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void confirmRename();
+                }}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={renamePending}
+              onClick={() => setRenameTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" disabled={renamePending} onClick={() => void confirmRename()}>
+              {renamePending ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -23,10 +23,15 @@ export type WorkspaceFindingRow = DedupedPortfolioFinding & {
   project_name: string;
   report_display_name: string | null;
   scan_version: number;
+  detail_json: string | null;
   location_json: string | null;
   algorithm: string | null;
   policy_violations_json: string | null;
   recommended_json: string | null;
+  source: string;
+  nist_status: string;
+  notes: string | null;
+  role: string | null;
 };
 
 const DEDUPED_FINDINGS_SQL = `
@@ -100,6 +105,10 @@ ranked AS (
     f.algorithm,
     f.policy_violations_json,
     f.recommended_json,
+    f.source,
+    f.nist_status,
+    f.notes,
+    f.role,
     ROW_NUMBER() OVER (
       PARTITION BY lr.project_id, f.fingerprint
       ORDER BY
@@ -186,6 +195,10 @@ export function listWorkspaceFindings(db: DatabaseSync): WorkspaceFindingRow[] {
     algorithm: string | null;
     policy_violations_json: string | null;
     recommended_json: string | null;
+    source: string;
+    nist_status: string;
+    notes: string | null;
+    role: string | null;
   }[];
   const out: WorkspaceFindingRow[] = [];
   for (const row of rows) {
@@ -202,6 +215,11 @@ export function listWorkspaceFindings(db: DatabaseSync): WorkspaceFindingRow[] {
       algorithm: row.algorithm,
       policy_violations_json: row.policy_violations_json,
       recommended_json: row.recommended_json,
+      detail_json: row.detail_json,
+      source: row.source ?? "",
+      nist_status: row.nist_status ?? "",
+      notes: row.notes,
+      role: row.role,
     });
   }
   return out;

@@ -1,3 +1,10 @@
+import {
+  POST_QUANTUM_IMPACT_ORDER,
+  SOURCE_SCOPE_ORDER,
+  type PostQuantumImpactKey,
+  type SourceScopeKey,
+} from "@/lib/dimension-display";
+
 /** Format policy_violations_json / recommended_json from the API. */
 export function formatFindingJsonList(raw: string | null | undefined): string {
   if (!raw?.trim()) return "—";
@@ -77,4 +84,24 @@ export function parseFindingDetailJson(raw: string | null | undefined): StoredFi
   } catch {
     return null;
   }
+}
+
+export function findingSourceScopeKeyFromDetail(
+  detailJson: string | null | undefined,
+): SourceScopeKey | null {
+  const s = parseFindingDetailJson(detailJson)?.source_scope?.trim().toLowerCase();
+  if (s && (SOURCE_SCOPE_ORDER as readonly string[]).includes(s)) {
+    return s as SourceScopeKey;
+  }
+  return null;
+}
+
+export function findingPostQuantumImpactKey(
+  raw: string | null | undefined,
+): PostQuantumImpactKey | null {
+  const s = raw?.trim().toLowerCase();
+  if (s && (POST_QUANTUM_IMPACT_ORDER as readonly string[]).includes(s)) {
+    return s as PostQuantumImpactKey;
+  }
+  return null;
 }

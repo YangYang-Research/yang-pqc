@@ -193,7 +193,9 @@ function DashboardShell({
         />
         <Route
           path="/scans"
-          element={<WorkspaceScansPanel projects={projects} />}
+          element={
+            <WorkspaceScansPanel projects={projects} readOnly={!canWrite} />
+          }
         />
         <Route
           path="/findings"

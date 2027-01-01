@@ -20,7 +20,12 @@ import {
   type FindingWorkflowStatusValue,
 } from "@/lib/finding-status";
 import type { IssueListBulkAction } from "@/lib/issue-bulk-action";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  POST_QUANTUM_IMPACT_LABEL,
+  SOURCE_SCOPE_LABEL,
+} from "@/lib/dimension-display";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -45,6 +50,8 @@ export type IssueListPanelItem = {
   violation: string;
   recommend: string;
   status: string;
+  sourceScopeKey: string;
+  postQuantumImpactKey: string;
 };
 
 export function IssueListPanel({
@@ -55,6 +62,8 @@ export function IssueListPanel({
   severityFilterOptions,
   pqcFilterOptions,
   statusFilterOptions,
+  sourceScopeFilterOptions,
+  postQuantumImpactFilterOptions,
   className,
   onStatusChange,
   statusChangeDisabled,
@@ -71,6 +80,8 @@ export function IssueListPanel({
   severityFilterOptions?: { value: string; label: string }[];
   pqcFilterOptions?: { value: string; label: string }[];
   statusFilterOptions?: { value: string; label: string }[];
+  sourceScopeFilterOptions?: { value: string; label: string }[];
+  postQuantumImpactFilterOptions?: { value: string; label: string }[];
   className?: string;
   onStatusChange?: (findingId: string, status: FindingWorkflowStatusValue) => void | Promise<void>;
   statusChangeDisabled?: boolean;
@@ -83,6 +94,10 @@ export function IssueListPanel({
   const [severityFilter, setSeverityFilter] = useState<Set<string>>(() => new Set());
   const [pqcFilter, setPqcFilter] = useState<Set<string>>(() => new Set());
   const [statusFilter, setStatusFilter] = useState<Set<string>>(() => new Set());
+  const [sourceScopeFilter, setSourceScopeFilter] = useState<Set<string>>(() => new Set());
+  const [postQuantumImpactFilter, setPostQuantumImpactFilter] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [pageSize, setPageSize] = useState<TablePageSize>(DEFAULT_PAGE_SIZE);
@@ -111,6 +126,18 @@ export function IssueListPanel({
       ) {
         return false;
       }
+      if (
+        sourceScopeFilter.size > 0 &&
+        (!item.sourceScopeKey || !sourceScopeFilter.has(item.sourceScopeKey))
+      ) {
+        return false;
+      }
+      if (
+        postQuantumImpactFilter.size > 0 &&
+        (!item.postQuantumImpactKey || !postQuantumImpactFilter.has(item.postQuantumImpactKey))
+      ) {
+        return false;
+      }
       if (!normalized) return true;
       return [
         item.priority,
@@ -121,12 +148,29 @@ export function IssueListPanel({
         item.violation,
         item.recommend,
         item.status,
+        item.sourceScopeKey
+          ? SOURCE_SCOPE_LABEL[item.sourceScopeKey as keyof typeof SOURCE_SCOPE_LABEL]
+          : "",
+        item.postQuantumImpactKey
+          ? POST_QUANTUM_IMPACT_LABEL[
+              item.postQuantumImpactKey as keyof typeof POST_QUANTUM_IMPACT_LABEL
+            ]
+          : "",
       ]
         .join(" ")
         .toLowerCase()
         .includes(normalized);
     });
-  }, [items, query, priorityFilter, severityFilter, pqcFilter, statusFilter]);
+  }, [
+    items,
+    query,
+    priorityFilter,
+    severityFilter,
+    pqcFilter,
+    statusFilter,
+    sourceScopeFilter,
+    postQuantumImpactFilter,
+  ]);
 
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, pageCount);
@@ -136,7 +180,17 @@ export function IssueListPanel({
 
   useEffect(() => {
     setPage(1);
-  }, [query, priorityFilter, severityFilter, pqcFilter, statusFilter, items, pageSize]);
+  }, [
+    query,
+    priorityFilter,
+    severityFilter,
+    pqcFilter,
+    statusFilter,
+    sourceScopeFilter,
+    postQuantumImpactFilter,
+    items,
+    pageSize,
+  ]);
 
   useEffect(() => {
     if (page > pageCount) setPage(pageCount);
@@ -198,23 +252,31 @@ export function IssueListPanel({
   const severityOptions = filterOptionsForMulti(severityFilterOptions ?? []);
   const pqcOptions = filterOptionsForMulti(pqcFilterOptions ?? []);
   const statusOptions = filterOptionsForMulti(statusFilterOptions ?? []);
+  const sourceScopeOptions = filterOptionsForMulti(sourceScopeFilterOptions ?? []);
+  const postQuantumImpactOptions = filterOptionsForMulti(postQuantumImpactFilterOptions ?? []);
   const showFilterBar =
     priorityOptions.length > 0 ||
     severityOptions.length > 0 ||
     pqcOptions.length > 0 ||
-    statusOptions.length > 0;
+    statusOptions.length > 0 ||
+    sourceScopeOptions.length > 0 ||
+    postQuantumImpactOptions.length > 0;
 
   const filtersAtDefault =
     priorityFilter.size === 0 &&
     severityFilter.size === 0 &&
     pqcFilter.size === 0 &&
-    statusFilter.size === 0;
+    statusFilter.size === 0 &&
+    sourceScopeFilter.size === 0 &&
+    postQuantumImpactFilter.size === 0;
 
   const resetFilters = () => {
     setPriorityFilter(new Set());
     setSeverityFilter(new Set());
     setPqcFilter(new Set());
     setStatusFilter(new Set());
+    setSourceScopeFilter(new Set());
+    setPostQuantumImpactFilter(new Set());
   };
 
   return (
@@ -262,8 +324,8 @@ export function IssueListPanel({
         </div>
       </header>
       {showFilterBar ? (
-        <div className="flex w-full min-w-0 items-center gap-x-2 gap-y-2 border-b px-4 py-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-3 border-b px-4 py-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             <FilterMultiSelect
               label="Priority"
               options={priorityOptions}
@@ -288,12 +350,24 @@ export function IssueListPanel({
               selected={statusFilter}
               onSelectedChange={setStatusFilter}
             />
+            <FilterMultiSelect
+              label="Source scope"
+              options={sourceScopeOptions}
+              selected={sourceScopeFilter}
+              onSelectedChange={setSourceScopeFilter}
+            />
+            <FilterMultiSelect
+              label="PQ impact"
+              options={postQuantumImpactOptions}
+              selected={postQuantumImpactFilter}
+              onSelectedChange={setPostQuantumImpactFilter}
+            />
           </div>
           <Button
             type="button"
-            variant="ghost"
+            variant="link"
             size="sm"
-            className="h-7 shrink-0"
+            className="h-8 shrink-0 px-0 text-xs font-medium"
             disabled={filtersAtDefault}
             onClick={resetFilters}
           >
@@ -328,9 +402,10 @@ export function IssueListPanel({
               </TableHead>
               <TableHead className="w-16">Priority</TableHead>
               <TableHead className="w-24">Severity</TableHead>
-              <TableHead className="w-[6.5rem]">PQC</TableHead>
               <TableHead className="min-w-[10rem]">Location</TableHead>
               <TableHead className="min-w-[8rem]">Algorithm</TableHead>
+              <TableHead className="w-[6.5rem]">PQC</TableHead>
+              <TableHead className="min-w-[7rem]">Source scope</TableHead>
               <TableHead className="min-w-[10rem]">Violation</TableHead>
               <TableHead className="w-24">Status</TableHead>
             </TableRow>
@@ -338,7 +413,7 @@ export function IssueListPanel({
           <TableBody>
             {visible.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-24 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="h-24 text-center text-muted-foreground">
                   No items.
                 </TableCell>
               </TableRow>
@@ -373,14 +448,27 @@ export function IssueListPanel({
                       priority={item.priority}
                     />
                   </TableCell>
-                  <TableCell>
-                    <PqcLabelBadge value={item.pqcLabel} />
-                  </TableCell>
                   <TableCell className="max-w-[14rem] truncate" title={item.location}>
                     {item.location}
                   </TableCell>
                   <TableCell className="max-w-[12rem] truncate" title={item.algorithm}>
                     {item.algorithm}
+                  </TableCell>
+                  <TableCell>
+                    <PqcLabelBadge value={item.pqcLabel} />
+                  </TableCell>
+                  <TableCell>
+                    {item.sourceScopeKey ? (
+                      <Badge variant="outline" className="text-xs font-normal">
+                        {
+                          SOURCE_SCOPE_LABEL[
+                            item.sourceScopeKey as keyof typeof SOURCE_SCOPE_LABEL
+                          ]
+                        }
+                      </Badge>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
                   </TableCell>
                   <TableCell className="max-w-[14rem] truncate" title={item.violation}>
                     {item.violation}

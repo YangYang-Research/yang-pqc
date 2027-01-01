@@ -56,6 +56,7 @@ import {
   deleteSingleReportVersion,
   listProjectScanSeriesHeads,
   listSeriesVersions,
+  updateReportDisplayName,
   seriesRootPolicyPack,
 } from "./scan-series.js";
 import {
@@ -616,6 +617,31 @@ async function handleApi(
     } catch (err) {
       sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
     }
+    return true;
+  }
+
+  const reportIdPatchMatch = path.match(/^\/api\/reports\/([^/]+)$/);
+  if (req.method === "PATCH" && reportIdPatchMatch) {
+    if (!sessionMayWrite(db, uid, req, res, runtime)) return true;
+    const reportId = reportIdPatchMatch[1]!;
+    let body: { display_name?: string };
+    try {
+      body = JSON.parse(await readBody(req, 65536)) as { display_name?: string };
+    } catch {
+      sendJson(res, 400, { error: "Invalid JSON" });
+      return true;
+    }
+    const displayName = body.display_name?.trim() ?? "";
+    if (!displayName) {
+      sendJson(res, 400, { error: "display_name is required" });
+      return true;
+    }
+    const updated = updateReportDisplayName(db, reportId, displayName);
+    if (!updated) {
+      sendJson(res, 404, { error: "Not found" });
+      return true;
+    }
+    sendJson(res, 200, updated);
     return true;
   }
 

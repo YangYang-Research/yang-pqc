@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, Download, GitBranch, Trash2, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FileJson,
+  GitBranch,
+  MoreVertical,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { api, type ProjectRow, type ScanTarget } from "@/lib/api";
@@ -9,9 +17,17 @@ import { PolicyPackBadge, ScanSeriesRootBadge } from "@/components/policy-pack-b
 import { FindingSeverityCounts } from "@/components/finding-severity-counts";
 import { IssueListPanel, type IssueListPanelItem } from "@/components/issue-list-panel";
 import {
+  findingPostQuantumImpactKey,
+  findingSourceScopeKeyFromDetail,
   formatFindingJsonList,
   locationLabelFromJson,
 } from "@/lib/finding-display";
+import {
+  POST_QUANTUM_IMPACT_LABEL,
+  POST_QUANTUM_IMPACT_ORDER,
+  SOURCE_SCOPE_LABEL,
+  SOURCE_SCOPE_ORDER,
+} from "@/lib/dimension-display";
 import {
   findingStatusLabel,
   normalizeFindingStatus,
@@ -64,9 +80,18 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import {
   Pagination,
   PaginationContent,
@@ -84,7 +109,7 @@ const VERSIONS_PER_PAGE = 5;
 
 /** Shared label|value tracks so row 1 (Policy/Tool/Versions) lines up with row 2 (Path/Url/Severity). */
 const SCAN_META_GRID_CLASS =
-  "grid gap-x-3 gap-y-0 text-sm grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)]";
+  "grid min-w-0 gap-x-3 gap-y-0 text-sm grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)_5.5rem_minmax(0,1fr)]";
 
 function ScanMetaField({
   label,
@@ -97,8 +122,15 @@ function ScanMetaField({
 }) {
   return (
     <>
-      <div className="py-1.5 text-muted-foreground">{label}</div>
-      <div className={cn("min-w-0 py-1.5", valueClassName)}>{children}</div>
+      <div className="shrink-0 py-1.5 text-muted-foreground">{label}</div>
+      <div
+        className={cn(
+          "min-w-0 max-w-full py-1.5 [overflow-wrap:anywhere]",
+          valueClassName,
+        )}
+      >
+        {children}
+      </div>
     </>
   );
 }
@@ -130,6 +162,7 @@ type SeriesVersionRow = {
   scan_version: number;
   scanned_at: string;
   policy_pack: string;
+  display_name?: string | null;
 };
 
 type ReportDetail = {
@@ -187,6 +220,9 @@ export function ScanDetailPanel({
   const [versionImportOpen, setVersionImportOpen] = useState(false);
   const [versionListPage, setVersionListPage] = useState(1);
   const [baselineExportPending, setBaselineExportPending] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [renamePending, setRenamePending] = useState(false);
 
   const applyFindingPatch = useCallback(
     (
@@ -382,6 +418,8 @@ export function ScanDetailPanel({
       violation: formatFindingJsonList(f.policy_violations_json),
       recommend: formatFindingJsonList(f.recommended_json),
       status: normalizeFindingStatus(f.status),
+      sourceScopeKey: findingSourceScopeKeyFromDetail(f.detail_json) ?? "",
+      postQuantumImpactKey: findingPostQuantumImpactKey(f.post_quantum_impact) ?? "",
     }));
   }, [detail]);
 
@@ -458,6 +496,26 @@ export function ScanDetailPanel({
     return ["all", ...ranked];
   }, [detail]);
 
+  const sourceScopes = useMemo(() => {
+    const present = new Set<string>();
+    for (const f of detail?.findings ?? []) {
+      const key = findingSourceScopeKeyFromDetail(f.detail_json);
+      if (key) present.add(key);
+    }
+    const ranked = SOURCE_SCOPE_ORDER.filter((k) => present.has(k));
+    return ["all", ...ranked];
+  }, [detail]);
+
+  const postQuantumImpacts = useMemo(() => {
+    const present = new Set<string>();
+    for (const f of detail?.findings ?? []) {
+      const key = findingPostQuantumImpactKey(f.post_quantum_impact);
+      if (key) present.add(key);
+    }
+    const ranked = POST_QUANTUM_IMPACT_ORDER.filter((k) => present.has(k));
+    return ["all", ...ranked];
+  }, [detail]);
+
   const versionOptions = useMemo((): SeriesVersionRow[] => {
     if (!detail) return [];
     if (detail.series_versions?.length) return detail.series_versions;
@@ -467,9 +525,61 @@ export function ScanDetailPanel({
         scan_version: detail.report.scan_version ?? 1,
         scanned_at: detail.report.scanned_at,
         policy_pack: detail.report.policy_pack,
+        display_name: detail.report.display_name,
       },
     ];
   }, [detail]);
+
+  const seriesRoot = useMemo(() => {
+    if (versionOptions.length === 0) return null;
+    return versionOptions.find((v) => v.scan_version === 1) ?? versionOptions[0]!;
+  }, [versionOptions]);
+
+  const scanDisplayName = useMemo(() => {
+    const fromRoot = seriesRoot?.display_name?.trim();
+    if (fromRoot) return fromRoot;
+    const fromReport = detail?.report.display_name?.trim();
+    if (fromReport) return fromReport;
+    return "Scan";
+  }, [detail?.report.display_name, seriesRoot]);
+
+  const openRenameScan = useCallback(() => {
+    setRenameValue(scanDisplayName);
+    setRenameOpen(true);
+  }, [scanDisplayName]);
+
+  const confirmRenameScan = useCallback(async () => {
+    if (!seriesRoot) return;
+    const displayName = renameValue.trim();
+    if (!displayName) {
+      toast.error("Name is required.");
+      return;
+    }
+    setRenamePending(true);
+    try {
+      const res = await api<{ id: string; display_name: string }>(
+        `/api/reports/${encodeURIComponent(seriesRoot.id)}`,
+        { method: "PATCH", body: JSON.stringify({ display_name: displayName }) },
+      );
+      setDetail((prev) => {
+        if (!prev) return prev;
+        const series_versions = prev.series_versions?.map((row) =>
+          row.scan_version === 1 ? { ...row, display_name: res.display_name } : row,
+        );
+        const report =
+          prev.report.scan_version === 1
+            ? { ...prev.report, display_name: res.display_name }
+            : prev.report;
+        return { ...prev, report, series_versions };
+      });
+      toast.success("Scan renamed.");
+      setRenameOpen(false);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRenamePending(false);
+    }
+  }, [renameValue, seriesRoot]);
 
   const versionPageCount = Math.max(1, Math.ceil(versionOptions.length / VERSIONS_PER_PAGE));
   const versionPageStart = (versionListPage - 1) * VERSIONS_PER_PAGE;
@@ -586,7 +696,7 @@ export function ScanDetailPanel({
           ) : (
             <div className="flex min-w-0 items-start justify-between gap-3">
               <CardTitle className="min-w-0 flex-1 text-base leading-snug break-all">
-                {detail?.report.display_name ?? "Scan"}
+                {scanDisplayName}
               </CardTitle>
               {detail && routeScanId ? (
                 <Button
@@ -614,7 +724,12 @@ export function ScanDetailPanel({
             <div className={SCAN_META_GRID_CLASS}>
               <ScanMetaField label="Policy">{detail.report.policy_pack || "—"}</ScanMetaField>
               <ScanMetaField label="Tool">
-                {detail.report.tool_name} {detail.report.tool_version}
+                <span
+                  className="font-mono text-xs leading-relaxed"
+                  title={`${detail.report.tool_name} ${detail.report.tool_version}`.trim()}
+                >
+                  {detail.report.tool_name} {detail.report.tool_version}
+                </span>
               </ScanMetaField>
               <ScanMetaField label="Versions">
                 <span className="tabular-nums">{versionOptions.length}</span>
@@ -656,7 +771,7 @@ export function ScanDetailPanel({
             <IssueListPanel
               items={findingItems}
               showSeveritySummary={false}
-              searchPlaceholder="Search findings…"
+              searchPlaceholder="Severity, location, algorithm, PQC, violations…"
               filterOptions={priorities.map((p) => ({
                 value: p,
                 label: p === "all" ? "All" : priorityFilterLabel(p),
@@ -672,6 +787,20 @@ export function ScanDetailPanel({
               statusFilterOptions={workflowStatuses.map((s) => ({
                 value: s,
                 label: s === "all" ? "All" : findingStatusLabel(s),
+              }))}
+              sourceScopeFilterOptions={sourceScopes.map((key) => ({
+                value: key,
+                label:
+                  key === "all"
+                    ? "All"
+                    : SOURCE_SCOPE_LABEL[key as (typeof SOURCE_SCOPE_ORDER)[number]],
+              }))}
+              postQuantumImpactFilterOptions={postQuantumImpacts.map((key) => ({
+                value: key,
+                label:
+                  key === "all"
+                    ? "All"
+                    : POST_QUANTUM_IMPACT_LABEL[key as (typeof POST_QUANTUM_IMPACT_ORDER)[number]],
               }))}
               onStatusChange={readOnly ? undefined : handleFindingStatusChange}
               statusChangeDisabled={readOnly || statusSaving}
@@ -715,8 +844,8 @@ export function ScanDetailPanel({
                   className="h-6 gap-1 px-1.5 text-xs leading-snug"
                   onClick={() => setVersionImportOpen(true)}
                 >
-                  <Upload className="size-3" />
-                  Import new version
+                  <FileJson data-icon="inline-start" />
+                  Import scan
                 </Button>
               </CardAction>
             ) : null}
@@ -787,21 +916,37 @@ export function ScanDetailPanel({
                             </time>
                           </Link>
                           {!readOnly && !isRoot ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-sm"
-                              className="shrink-0 text-muted-foreground hover:text-destructive"
-                              aria-label={`Delete ${scanVersionLabel(v.scan_version)}`}
-                              onClick={() =>
-                                setDeleteVersion({
-                                  id: v.id,
-                                  scan_version: v.scan_version,
-                                })
-                              }
-                            >
-                              <Trash2 className="size-4" />
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="shrink-0 text-muted-foreground"
+                                  aria-label={`Actions for ${scanVersionLabel(v.scan_version)}`}
+                                >
+                                  <MoreVertical className="size-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="min-w-[11rem]">
+                                <DropdownMenuItem onSelect={openRenameScan}>
+                                  <Pencil className="size-4" />
+                                  Rename
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onSelect={() =>
+                                    setDeleteVersion({
+                                      id: v.id,
+                                      scan_version: v.scan_version,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="size-4" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           ) : null}
                         </div>
                       </li>
@@ -878,6 +1023,53 @@ export function ScanDetailPanel({
         />
         </div>
       </div>
+
+      <Dialog
+        open={renameOpen}
+        onOpenChange={(open) => {
+          if (!open && !renamePending) setRenameOpen(false);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename scan</DialogTitle>
+            <DialogDescription>
+              Update how this scan is labeled in lists and the page header.
+            </DialogDescription>
+          </DialogHeader>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="scan-rename">Name</FieldLabel>
+              <Input
+                id="scan-rename"
+                value={renameValue}
+                disabled={renamePending}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void confirmRenameScan();
+                }}
+              />
+            </Field>
+          </FieldGroup>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={renamePending}
+              onClick={() => setRenameOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={renamePending}
+              onClick={() => void confirmRenameScan()}
+            >
+              {renamePending ? "Saving…" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog
         open={deleteVersion !== null}
