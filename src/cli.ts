@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 import { runScan } from "./scan/index.js";
 import { parseGitScanSource } from "./scan/git-clone.js";
 import { parseScanMaxDepth } from "./scan/depth.js";
@@ -37,7 +37,6 @@ import { scanUsage } from "./cli/scan-cmd.js";
 import { baselineUsage } from "./cli/baseline-cmd.js";
 import { verifyUsage } from "./cli/verify-cmd.js";
 import { appendCliFlag, collectExcludeGlobs, type CliFlagValue } from "./cli/exclude-flags.js";
-import { probeScanTargetLabel } from "./cli/probe-target.js";
 import { collectScanUrls } from "./cli/url-flags.js";
 import { isWebHttpsUrl, resolveSshUrls, tlsUrlsOnly } from "./scan/remote-urls.js";
 import {
@@ -52,7 +51,6 @@ import {
   ensureYangPqcWorkspace,
   formatBannerWorkspaceRelativePath,
   GIT_SCAN_BANNER_PATH,
-  reportTargetFromScanInput,
   ypqcAutoBaselinePathFromReport,
   ypqcAutoReportPath,
   ypqcAutoVerifyReportPath,
@@ -69,6 +67,11 @@ import {
   parseScanFormat,
   renderScanOutput,
 } from "./cli/scan-output.js";
+import {
+  buildScanTargetPlans,
+  outputPathForScanTarget,
+  type ScanTargetPlan,
+} from "./cli/scan-target-plans.js";
 import type { ScanResult } from "./types.js";
 
 function parseArgs(argv: string[]): {
@@ -185,32 +188,38 @@ function hasStandaloneProbes(
   );
 }
 
-function reportTargetForProbeOnly(
-  urlInputs: string[],
-  probes: { auditLocalKeys?: boolean; tlsLogPath?: string },
-): string {
-  if (urlInputs.length) return reportTargetFromScanInput({ tlsUrls: urlInputs });
-  if (probes.tlsLogPath) {
-    return reportTargetFromScanInput({ scanRootBasename: basename(probes.tlsLogPath) });
-  }
-  if (probes.auditLocalKeys) {
-    return reportTargetFromScanInput({ scanRootBasename: "local-ssh" });
-  }
-  return reportTargetFromScanInput({ tlsUrls: urlInputs });
+function scanStepsForPlan(plan: ScanTargetPlan) {
+  const urlInputs = [...(plan.tlsUrls ?? []), ...(plan.sshUrls ?? [])];
+  return buildScanSteps({
+    filesystem: plan.filesystemScan,
+    auditLocalKeys: Boolean(plan.auditLocalKeys),
+    tls: Boolean(plan.tlsUrls?.length),
+    tlsLog: Boolean(plan.tlsLogPath),
+    jwks: (plan.tlsUrls ?? []).some((u) => isWebHttpsUrl(u)),
+  });
 }
 
-function scanStepsForRun(
-  filesystemScan: boolean,
-  probes: ReturnType<typeof probeScanOptions>,
-  urlInputs: string[],
-) {
-  return buildScanSteps({
-    filesystem: filesystemScan,
-    auditLocalKeys: Boolean(probes.auditLocalKeys),
-    tls: Boolean(probes.tlsUrls?.length),
-    tlsLog: Boolean(probes.tlsLogPath),
-    jwks: urlInputs.some((u) => isWebHttpsUrl(u)),
+function discoveryStepsForPlan(plan: ScanTargetPlan) {
+  return buildDiscoverySteps({
+    git: Boolean(plan.gitSource),
+    walk: plan.filesystemScan,
+    tls: Boolean(plan.tlsUrls?.length),
+    ssh: Boolean(plan.sshUrls?.length),
   });
+}
+
+function scanBannerForPlan(plan: ScanTargetPlan, common: { version: string; policy: string }) {
+  const probeOnly = !plan.filesystemScan;
+  const repo = plan.gitSource ? parseGitScanSource(plan.gitSource).display : undefined;
+  return {
+    version: common.version,
+    workingFolder: bannerWorkspaceFolder(),
+    ...(probeOnly
+      ? { url: plan.reportUrl ?? "remote probes" }
+      : { root: plan.gitSource ? GIT_SCAN_BANNER_PATH : plan.root }),
+    policy: common.policy,
+    repo,
+  };
 }
 
 function probeScanOptions(flags: Map<string, CliFlagValue>) {
@@ -422,108 +431,109 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
-    const root = resolve(scanPath ?? process.cwd());
     const baselineResolved = resolve(baselineFile);
     const baseline = readBaseline(baselineResolved);
     const excludeGlobs = collectExcludeGlobs(flags);
-    const filesystemScan = Boolean(scanPath || gitSource);
-    const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
+    const targetPlans = buildScanTargetPlans({
+      scanPath,
+      gitSource,
+      urlInputs: tlsUrls,
+      tlsLogPath: verifyProbes.tlsLogPath,
+      auditLocalKeys: verifyProbes.auditLocalKeys,
+    });
     if (gitSource) ensureYangPqcWorkspace();
 
-    const probeOnly = verifyHasProbes && !filesystemScan;
-    printScanBanner({
-      version: currentVersion(),
-      workingFolder: bannerWorkspaceFolder(),
-      ...(probeOnly
-        ? { url: probeScanTargetLabel(tlsUrls, verifyProbes) }
-        : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
-      baseline: formatBannerWorkspaceRelativePath(baselineResolved),
-      policy: baseline.policy,
-      repo,
-    });
+    const verifyOutExplicit = flagStr(flags, "output") ?? flagStr(flags, "o");
+    let verifyFailed = false;
 
-    const reporter = createScanReporter({
-      scanRoot: root,
-      discoverySteps: buildDiscoverySteps({
-        git: Boolean(gitSource),
-        walk: filesystemScan,
-        tls: Boolean(verifyProbes.tlsUrls?.length),
-        ssh: Boolean(verifyProbes.sshUrls?.length),
-      }),
-      scanSteps: scanStepsForRun(filesystemScan, verifyProbes, tlsUrls),
-    });
-
-    let result;
-    try {
-      result = await runScan({
-        root,
-        policyPack: baseline.policy,
-        maxDepth,
-        excludeGlobs,
-        filesystemScan,
-        reportUrl: hasStandaloneProbes(tlsUrls, verifyProbes)
-          ? probeScanTargetLabel(tlsUrls, verifyProbes)
-          : null,
-        gitSource,
-        reporter,
-        ...probeScanOptions(flags),
+    for (const plan of targetPlans) {
+      printScanBanner({
+        ...scanBannerForPlan(plan, { version: currentVersion(), policy: baseline.policy }),
+        baseline: formatBannerWorkspaceRelativePath(baselineResolved),
       });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      printScanResultFailed(message);
-      process.exitCode = 1;
-      return;
-    }
 
-    reporter.phase(BASELINE_VERIFY_PHASE);
-    const { annotations, added } = evaluateFindingsAgainstBaseline(
-      result.findings,
-      baseline.slots,
-    );
-    if (added.length > 0) {
-      reporter.phaseFail(
-        BASELINE_VERIFY_PHASE,
-        `${added.length} new finding${added.length === 1 ? "" : "s"}`,
-      );
-    } else {
-      reporter.phaseDone(
-        BASELINE_VERIFY_PHASE,
-        result.findings.length,
-        "match baseline",
-      );
-    }
-
-    try {
-      ensureYangPqcWorkspace();
-      const reportTarget = gitSource
-        ? reportTargetFromScanInput({
-            gitRepoName: parseGitScanSource(gitSource).repo,
-          })
-        : filesystemScan
-          ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
-          : reportTargetForProbeOnly(tlsUrls, verifyProbes);
-      const verifyOutExplicit = flagStr(flags, "output") ?? flagStr(flags, "o");
-      const savedVerifyPath = verifyOutExplicit
-        ? resolve(verifyOutExplicit)
-        : ypqcAutoVerifyReportPath(reportTarget);
-      const verifyDoc = buildVerifyResult(result, {
-        baselineFile: baselineResolved,
-        status: added.length === 0 ? "pass" : "fail",
-        addedCount: added.length,
-        annotations,
+      const reporter = createScanReporter({
+        scanRoot: plan.root,
+        discoverySteps: discoveryStepsForPlan(plan),
+        scanSteps: scanStepsForPlan(plan),
       });
-      writeFileSync(savedVerifyPath, renderVerifyJson(verifyDoc));
-      printVerifyResult(
-        reporter,
-        result,
-        added,
-        annotations,
-        formatBannerWorkspaceRelativePath(savedVerifyPath),
+
+      let result: ScanResult;
+      try {
+        result = await runScan({
+          root: plan.root,
+          policyPack: baseline.policy,
+          maxDepth,
+          excludeGlobs,
+          filesystemScan: plan.filesystemScan,
+          reportUrl: plan.reportUrl,
+          gitSource: plan.gitSource,
+          reporter,
+          tlsUrls: plan.tlsUrls,
+          sshUrls: plan.sshUrls,
+          tlsLogPath: plan.tlsLogPath,
+          auditLocalKeys: plan.auditLocalKeys,
+          excludeScopes: verifyProbes.excludeScopes,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        printScanResultFailed(message);
+        process.exitCode = 1;
+        return;
+      }
+
+      reporter.phase(BASELINE_VERIFY_PHASE);
+      const { annotations, added } = evaluateFindingsAgainstBaseline(
+        result.findings,
+        baseline.slots,
       );
-    } catch (err) {
-      console.error(err instanceof Error ? err.message : String(err));
-      process.exitCode = 1;
+      if (added.length > 0) {
+        verifyFailed = true;
+        reporter.phaseFail(
+          BASELINE_VERIFY_PHASE,
+          `${added.length} new finding${added.length === 1 ? "" : "s"}`,
+        );
+      } else {
+        reporter.phaseDone(
+          BASELINE_VERIFY_PHASE,
+          result.findings.length,
+          "match baseline",
+        );
+      }
+
+      try {
+        ensureYangPqcWorkspace();
+        const savedVerifyPath = verifyOutExplicit
+          ? resolve(
+              outputPathForScanTarget(
+                verifyOutExplicit,
+                plan.reportTargetSlug,
+                targetPlans.length,
+              ),
+            )
+          : ypqcAutoVerifyReportPath(plan.reportTargetSlug);
+        const verifyDoc = buildVerifyResult(result, {
+          baselineFile: baselineResolved,
+          status: added.length === 0 ? "pass" : "fail",
+          addedCount: added.length,
+          annotations,
+        });
+        writeFileSync(savedVerifyPath, renderVerifyJson(verifyDoc));
+        printVerifyResult(
+          reporter,
+          result,
+          added,
+          annotations,
+          formatBannerWorkspaceRelativePath(savedVerifyPath),
+        );
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+        return;
+      }
     }
+
+    if (verifyFailed) process.exitCode = 1;
     return;
   }
 
@@ -569,89 +579,92 @@ async function main(): Promise<void> {
     }
 
     const excludeGlobs = collectExcludeGlobs(flags);
-    const root = resolve(scanPath ?? process.cwd());
-    const filesystemScan = Boolean(scanPath || gitSource);
-    const repo = gitSource ? parseGitScanSource(gitSource).display : undefined;
+    const targetPlans = buildScanTargetPlans({
+      scanPath,
+      gitSource,
+      urlInputs: tlsUrls,
+      tlsLogPath: probes.tlsLogPath,
+      auditLocalKeys: probes.auditLocalKeys,
+    });
+    if (format && !out && targetPlans.length > 1) {
+      console.error(
+        "Multiple scan targets: use -o for export files, or omit -f for auto-saved CBOM reports.",
+      );
+      process.exitCode = 1;
+      return;
+    }
     if (gitSource) ensureYangPqcWorkspace();
 
-    const probeOnly = hasProbes && !filesystemScan;
-    printScanBanner({
-      version: currentVersion(),
-      workingFolder: bannerWorkspaceFolder(),
-      ...(probeOnly
-        ? { url: probeScanTargetLabel(tlsUrls, probes) }
-        : { root: gitSource ? GIT_SCAN_BANNER_PATH : root }),
-      policy,
-      repo,
-    });
+    let scanExitFailed = false;
 
-    const reporter = createScanReporter({
-      scanRoot: root,
-      discoverySteps: buildDiscoverySteps({
-        git: Boolean(gitSource),
-        walk: filesystemScan,
-        tls: Boolean(probes.tlsUrls?.length),
-        ssh: Boolean(probes.sshUrls?.length),
-      }),
-      scanSteps: scanStepsForRun(filesystemScan, probes, tlsUrls),
-    });
+    for (const plan of targetPlans) {
+      const probeOnly = !plan.filesystemScan;
+      printScanBanner(scanBannerForPlan(plan, { version: currentVersion(), policy }));
 
-    let result;
-    try {
-      result = await runScan({
-        root,
-        policyPack: policy,
-        maxDepth,
-        excludeGlobs,
-        filesystemScan,
-        reportUrl: hasStandaloneProbes(tlsUrls, probes)
-          ? probeScanTargetLabel(tlsUrls, probes)
-          : null,
-        gitSource,
-        reporter,
-        ...probes,
+      const reporter = createScanReporter({
+        scanRoot: plan.root,
+        discoverySteps: discoveryStepsForPlan(plan),
+        scanSteps: scanStepsForPlan(plan),
       });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      printScanResultFailed(message);
-      process.exitCode = 1;
-      return;
+
+      let result: ScanResult;
+      try {
+        result = await runScan({
+          root: plan.root,
+          policyPack: policy,
+          maxDepth,
+          excludeGlobs,
+          filesystemScan: plan.filesystemScan,
+          reportUrl: plan.reportUrl,
+          gitSource: plan.gitSource,
+          reporter,
+          tlsUrls: plan.tlsUrls,
+          sshUrls: plan.sshUrls,
+          tlsLogPath: plan.tlsLogPath,
+          auditLocalKeys: plan.auditLocalKeys,
+          excludeScopes: probes.excludeScopes,
+          failOn: probes.failOn,
+          failOnPosture: probes.failOnPosture,
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        printScanResultFailed(message);
+        process.exitCode = 1;
+        return;
+      }
+
+      if (scanShouldFail(result.findings, probes.failOn, probes.failOnPosture)) {
+        scanExitFailed = true;
+      }
+
+      try {
+        if (out && format) {
+          const outPath = outputPathForScanTarget(out, plan.reportTargetSlug, targetPlans.length);
+          assertOutputExtension(outPath, format);
+          const body = renderScanOutput(result, format);
+          writeFileSync(resolve(outPath), body);
+          printScanResultHeading(reporter);
+          console.log(`Wrote ${outPath}`);
+        } else if (format) {
+          process.stdout.write(renderScanOutput(result, format));
+        } else {
+          ensureYangPqcWorkspace();
+          const savedReportPath = ypqcAutoReportPath(plan.reportTargetSlug);
+          writeFileSync(savedReportPath, renderScanOutput(result, "json"));
+          printScanResultHeading(reporter);
+          printScanSummary(result, {
+            savedReportPath,
+            includePackageColumn: probeOnly ? false : undefined,
+          });
+        }
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+        return;
+      }
     }
 
-    try {
-      if (out && format) {
-        assertOutputExtension(out, format);
-        const body = renderScanOutput(result, format);
-        writeFileSync(resolve(out), body);
-        printScanResultHeading(reporter);
-        console.log(`Wrote ${out}`);
-      } else if (format) {
-        process.stdout.write(renderScanOutput(result, format));
-      } else {
-        ensureYangPqcWorkspace();
-        const reportTarget = gitSource
-          ? reportTargetFromScanInput({
-              gitRepoName: parseGitScanSource(gitSource).repo,
-            })
-          : filesystemScan
-            ? reportTargetFromScanInput({ scanRootBasename: basename(root) })
-            : reportTargetForProbeOnly(tlsUrls, probes);
-        const savedReportPath = ypqcAutoReportPath(reportTarget);
-        writeFileSync(savedReportPath, renderScanOutput(result, "json"));
-        printScanResultHeading(reporter);
-        printScanSummary(result, {
-          savedReportPath,
-          includePackageColumn: probeOnly ? false : undefined,
-        });
-      }
-    } catch (err) {
-      console.error(err instanceof Error ? err.message : String(err));
-      process.exitCode = 1;
-      return;
-    }
-    if (scanShouldFail(result.findings, probes.failOn, probes.failOnPosture)) {
-      process.exitCode = 1;
-    }
+    if (scanExitFailed) process.exitCode = 1;
     return;
   }
 

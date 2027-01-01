@@ -59,8 +59,9 @@ yang-pqc scan --audit-local-keys
 
 ### Output behavior
 
-- **No `-f` / `-o`:** Writes **native CBOM JSON** to `yang-pqc-workspace/cbom/ypqc-cbom-<target>-<timestamp>.json` and prints a summary on stderr.
-- **With `-f`:** Writes to `-o` or stdout (if `-f` only).
+- **Multiple targets in one run** (`-p` / `-g` plus repeatable `-u`, or several `-u`, or `--tls-log` / `--audit-local-keys` combined): **one CBOM report per target**, not merged. Auto-save uses one file per target under `yang-pqc-workspace/cbom/`.
+- **No `-f` / `-o`:** Writes **native CBOM JSON** to `yang-pqc-workspace/cbom/ypqc-cbom-<target>-<timestamp>.json` and prints a summary on stderr (per target).
+- **With `-f`:** Writes to `-o` or stdout (if `-f` only). Several targets with `-f` require `-o`; each file is `-o` with `-<target-slug>` before the extension (e.g. `results.sarif` → `results-api-example-com.sarif`).
 - **Repo config:** Optional **`.yang-pqc.json`** at scan root for `pathLabels` → `source_scope` overrides.
 
 ```bash
