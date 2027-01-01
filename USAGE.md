@@ -170,7 +170,7 @@ Install or upgrade the global/latest npm package (wrapper around npm).
 
 ```bash
 yang-pqc update
-yang-pqc update --tag 0.1.7 --yes
+yang-pqc update --tag 0.1.8 --yes
 ```
 
 ---
